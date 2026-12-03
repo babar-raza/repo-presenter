@@ -4014,8 +4014,10 @@ items:
     status: blocked
     implementation_path: "project/taskcards/TC-030a.yaml"
     acceptance: "TC-030a ACCEPTED; owner has created the two scratch repositories and added them to the existing App's installation, URLs recorded in data/r46_proof_destination.json"
-    evidence: ["owner decision 2026-12-03: authorize now (two scratch repos via existing App installation, no new secret)"]
-    next_action: "blocked on TC-030 reaching ACCEPTED first (depends_on); owner action (create 2 repos, report URLs) tracked separately in plan sec 13"
+    evidence:
+      - "owner decision 2026-12-03: authorize now (two scratch repos via existing App installation, no new secret)"
+      - "reverified: TC-030 (GATE5_DELIVERY_PROGRAM/TC-030, commit afa2a8ab, merged to main 1680ba2b): proof machinery (manifest/scorer/seed/freeze-check/pinned_revision) ACCEPTED, independently gate-reviewed, dependency satisfied"
+    next_action: "TC-030 ACCEPTED; TC-030a is now READY to dispatch, still blocked on the owner's own action (create 2 scratch repos, add to existing App installation, report URLs) per plan sec 13 -- not dispatched this pass"
     updated: "2026-12-03"
 
   - id: BL-906

@@ -220,7 +220,7 @@ owner_review_status:
 
 release_gate_dashboard:
   generated_by: gatecli
-  generated_at: '2026-12-03T11:24:34Z'
+  generated_at: '2026-12-03T11:38:20Z'
   note: Tool-generated from gateverify.rebuild_state() -- never hand-edit this block.
     Historical current_gate/active_work_item below are preserved bootstrap-era narrative,
     not this cursor; this block is the real, evidence-derived release-gate status
@@ -517,16 +517,16 @@ release_gate_dashboard:
     receipt: GATE5_DELIVERY_PROGRAM/TC-029a/receipt.json
   - id: TC-030
     gate: GATE5_DELIVERY_PROGRAM
+    status: ACCEPTED
+    attempt: 0
+    blocker: null
+    commit: afa2a8abdf417534048f15626399a24fda3dc506
+    receipt: GATE5_DELIVERY_PROGRAM/TC-030/receipt.json
+  - id: TC-030a
+    gate: GATE5_DELIVERY_PROGRAM
     status: READY
     attempt: 0
     blocker: null
-  - id: TC-030a
-    gate: GATE5_DELIVERY_PROGRAM
-    status: AWAITING_PREREQUISITE
-    attempt: 0
-    blocker:
-      class: AWAITING_PREREQUISITE
-      summary: depends on TC-030, not yet accepted
   - id: TC-031
     gate: GATE5_DELIVERY_PROGRAM
     status: ACCEPTED
@@ -569,8 +569,7 @@ release_gate_dashboard:
     attempt: 0
     blocker:
       class: VERIFICATION_FAILED
-      summary: 'checks failed: python -m pytest tests/test_lane_l_trigger.py tests/test_lane_l_gate_wp4.py
-        -q; negative-control patch did not apply'
+      summary: negative-control patch did not apply
   - id: TC-042
     gate: GATE5_DELIVERY_PROGRAM
     status: ACCEPTED
@@ -606,7 +605,7 @@ release_gate_dashboard:
   - TC-005
   - TC-011
   - TC-012b
-  - TC-030
+  - TC-030a
   - TC-031a
   - TC-038
   - TC-040
