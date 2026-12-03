@@ -112,7 +112,7 @@ def test_inactive_and_unauthorized_entries_are_skipped() -> None:
 
 def test_a_terminal_cell_is_skipped_at_its_pinned_revision_and_lapses_when_upstream_moves() -> None:
     terminal = {"repository": "o/a", "lane": "R", "outcome": "BLOCKED_EXTERNAL", "ruling": "R24",
-                "revision": HEAD, "recheck_by": "2026-11-20"}
+                "revision": HEAD, "decided": "2026-11-13", "recheck_by": "2026-11-20"}
     plan = _plan(_entries("o/a"), terminals=[terminal])
     assert [(r["repository"], r["lane"]) for r in plan["runs"]] == [("o/a", "L")]
     assert _skip(plan, "o/a", "R")["category"] == "terminal"
@@ -121,11 +121,27 @@ def test_a_terminal_cell_is_skipped_at_its_pinned_revision_and_lapses_when_upstr
     assert "terminal lapsed" in moved["notes"][0]
 
 
-def test_an_unreadable_upstream_keeps_the_terminal_and_an_overdue_recheck_is_reported() -> None:
-    terminal = {"repository": "o/a", "lane": "L", "outcome": "NOT_APPLICABLE", "ruling": "R20",
-                "revision": HEAD, "recheck_by": "2026-11-01"}
-    plan = _plan(_entries("o/a"), terminals=[terminal], head=lambda repo: None)
-    assert "OVERDUE" in _skip(plan, "o/a", "L")["reason"]
+def test_an_unreadable_upstream_or_an_overdue_recheck_no_longer_keeps_the_terminal() -> None:
+    """TC-042: select_scheduled_cohort now calls portfolio_gate.recorded_terminal directly (the
+    predicate already correct at the R15 publication gate) instead of its own, more permissive
+    inline check -- an unreadable upstream head or an overdue R24 recheck is NOT terminal to the
+    scheduler either, and the cell falls through to become real, bounded, selectable work (the
+    existing never-attempted/idempotent/capped logic), never silently skipped as still terminal."""
+    unreadable = {"repository": "o/a", "lane": "L", "outcome": "NOT_APPLICABLE", "ruling": "R20",
+                  "revision": HEAD, "recheck_by": "2026-11-01"}
+    plan = _plan(_entries("o/a"), terminals=[unreadable], head=lambda repo: None)
+    assert not any(s["repository"] == "o/a" and s["lane"] == "L" and s["category"] == "terminal"
+                   for s in plan["skipped"])
+    assert any(r["repository"] == "o/a" and "L" in r["lanes"] for r in plan["runs"])
+    assert any("upstream head unreadable" in note for note in plan["notes"])
+
+    overdue = {"repository": "o/a", "lane": "R", "outcome": "BLOCKED_EXTERNAL", "ruling": "R24",
+               "revision": HEAD, "decided": "2026-11-01", "recheck_by": "2026-11-01"}
+    plan2 = _plan(_entries("o/a"), terminals=[overdue])
+    assert not any(s["repository"] == "o/a" and s["lane"] == "R" and s["category"] == "terminal"
+                   for s in plan2["skipped"])
+    assert any(r["repository"] == "o/a" and "R" in r["lanes"] for r in plan2["runs"])
+    assert any("re-check stale" in note for note in plan2["notes"])
 
 
 def test_a_failure_on_the_same_code_and_upstream_revision_is_not_repeated() -> None:

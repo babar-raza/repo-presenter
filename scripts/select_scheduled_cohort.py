@@ -91,6 +91,7 @@ from repo_presenter.core.llm.budget import (
 )
 from repo_presenter.core.portfolio_matrix import PIPELINE_GOOD_STATES
 from repo_presenter.core.registry.models import RegistryEntry
+from repo_presenter.propose.portfolio_gate import recorded_terminal
 
 LANES = ("R", "L")
 TERMINAL_CELLS = REPO_ROOT / "data" / "terminal_cells.json"
@@ -312,21 +313,16 @@ def plan_cohort(
                 continue
             terminal = _terminal_for(terminals, repository, lane)
             if terminal is not None:
-                pinned = str(terminal.get("revision") or "")
-                current = head_of(repository) if pinned else None
-                if not pinned or current is None or current.startswith(pinned) or pinned.startswith(current):
-                    overdue = str(terminal.get("recheck_by") or "") < now.date().isoformat()
-                    skip(
-                        repository, lane, "terminal",
-                        f"{terminal.get('outcome')} ({terminal.get('ruling')}) at "
-                        f"{pinned[:12] or 'any revision'}"
-                        + ("; R24 re-check OVERDUE" if overdue and terminal.get("recheck_by") else ""),
-                    )
+                # BL-087/TC-042: the one correct terminal predicate (portfolio_gate.recorded_terminal,
+                # already used at the R15 publication gate) decides here too -- a stale recheck, an
+                # unreadable upstream head or a lapsed pin is NOT terminal to the scheduler either, and
+                # falls through to become real, bounded, selectable work (the existing idempotent /
+                # known-failure / capped logic below), never a separate uncapped re-check loop.
+                outcome, why = recorded_terminal(terminal, now.date(), head_of)
+                if outcome is not None:
+                    skip(repository, lane, "terminal", why)
                     continue
-                notes.append(
-                    f"{repository} Lane {lane}: terminal lapsed, upstream moved "
-                    f"{pinned[:12]} -> {current[:12]}"
-                )
+                notes.append(f"{repository} Lane {lane}: terminal lapsed: {why}")
             drifted = (drift or {}).get((repository, lane))
             if drifted is not None:
                 sealed = str(getattr(cert, "revision", "") or "")

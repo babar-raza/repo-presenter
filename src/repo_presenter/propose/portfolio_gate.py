@@ -49,6 +49,17 @@ NO_ACTION_JUSTIFIED = "NO_ACTION_JUSTIFIED"
 BLOCKED_EXTERNAL = "BLOCKED_EXTERNAL"
 NOT_APPLICABLE = "NOT_APPLICABLE"
 
+#: TC-042: a terminal cell's OWN schema_version (default 1 when absent, per entry -- never inferred
+#: from the file-level field, so migrating one entry never silently marks an untouched sibling
+#: entry as if it had gained the new fields too). Only schema_version 2 requires the evidence
+#: contract below; schema_version 1 (today's shape) validates unchanged, giving TC-042a a real
+#: per-entry migration window.
+TERMINAL_CELL_SCHEMA_VERSIONS = (1, 2)
+#: R24/R36(a) substantive evidence contract required of a schema_version-2 terminal cell: not just
+#: date/revision mechanics (already checked above) but the actual external cause, whether genuine
+#: alternatives were attempted, where the evidence lives, and who owns the follow-up re-check.
+REQUIRED_EVIDENCE_FIELDS = ("external_cause", "alternatives_attempted", "evidence_ref", "follow_up_owner")
+
 #: Upstream default-branch revision for a repository, or ``None`` when unreadable.
 HeadFn = Callable[[str], "str | None"]
 
@@ -118,6 +129,22 @@ def _validate_terminal_cells(cells: Iterable[Any]) -> None:
             raise ValueError("terminal cell requires a repository and a valid lane")
         if cell.get("outcome") not in {BLOCKED_EXTERNAL, NOT_APPLICABLE}:
             raise ValueError("terminal cell has an invalid outcome")
+        schema_version = cell.get("schema_version", 1)
+        if schema_version not in TERMINAL_CELL_SCHEMA_VERSIONS:
+            raise ValueError(
+                f"{repo} lane {lane}: terminal cell schema_version must be one of "
+                f"{TERMINAL_CELL_SCHEMA_VERSIONS}, got {schema_version!r}"
+            )
+        if schema_version == 2:
+            missing = [
+                name for name in REQUIRED_EVIDENCE_FIELDS
+                if not isinstance(cell.get(name), str) or not cell.get(name, "").strip()
+            ]
+            if missing:
+                raise ValueError(
+                    f"{repo} lane {lane}: terminal cell schema_version 2 requires non-empty "
+                    f"{', '.join(missing)}"
+                )
         key = (repo, lane)
         if key in seen:
             raise ValueError(f"duplicate terminal cell: {repo} lane {lane}")

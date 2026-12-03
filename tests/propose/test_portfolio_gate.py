@@ -8,6 +8,7 @@ No network: the predicate runs over injected outcomes, terminals and upstream he
 from __future__ import annotations
 
 import json
+from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from pathlib import Path
 from types import SimpleNamespace
@@ -32,6 +33,7 @@ from repo_presenter.propose.portfolio_gate import (
     PortfolioReadiness,
     evaluate,
     portfolio_readiness,
+    recorded_terminal,
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -289,3 +291,79 @@ def test_issues_and_the_control_repository_never_consult_the_gate(monkeypatch: p
         assert authorize_write(PILOT, effect).issue_pilot is True  # R39: out of R15's scope
     for effect in ("pull_request", "issue", "internal"):
         assert authorize_write(CONTROL_REPOSITORY, effect).upstream is False
+
+
+# --- TC-042: one terminal predicate, reused by the scheduler; a stronger, per-entry evidence contract -------
+
+
+def test_the_scheduler_agrees_a_stale_or_unreadable_terminal_is_not_terminal() -> None:
+    """recorded_terminal already treats an unreadable upstream head / stale R24 recheck as not
+    terminal (R15 fail-closed). TC-042 makes scripts/select_scheduled_cohort.py call this SAME
+    function instead of its own, separate and more permissive inline check -- prove the two agree by
+    driving the real scheduler through it, not by re-deriving the predicate a second time."""
+    import sys
+
+    sys.path.insert(0, str(REPO_ROOT))
+    from scripts.select_scheduled_cohort import plan_cohort
+
+    unreadable = {"repository": "o/a", "lane": "L", "outcome": NOT_APPLICABLE, "ruling": "R20",
+                  "revision": PIN, "recheck_by": "2026-11-01"}
+    assert recorded_terminal(unreadable, TODAY, lambda _: None)[0] is None
+
+    @dataclass
+    class _Entry:
+        repository: str
+        ecosystem: str = "python"
+        active: bool = True
+
+    plan = plan_cohort(
+        entries={"o/a": _Entry("o/a")}, authorized_repos={"o/a"}, certifications={},
+        ledger={"entries": []}, terminals=[unreadable], code="code-now",
+        head=lambda _: None, now=datetime(2026, 11, 13, 12, 0, tzinfo=UTC),
+    )
+    assert not any(s["repository"] == "o/a" and s["lane"] == "L" and s["category"] == "terminal"
+                   for s in plan["skipped"])
+    assert any(r["repository"] == "o/a" and "L" in r["lanes"] for r in plan["runs"])
+
+
+def test_schema_version_2_terminal_cell_requires_the_evidence_contract() -> None:
+    base = r24("o/a", schema_version=2)
+    assert "schema_version 2 requires" in str(_bad_terminal_error([base]))
+    complete = dict(
+        base, external_cause="upstream repository has no build for this platform",
+        alternatives_attempted="R36(a): vendoring, a source build and an upstream issue were all tried",
+        evidence_ref="docs/DECISION_LOG.md 2026-11-13", follow_up_owner="repo-presenter supervisor",
+    )
+    readiness = evaluate(["o/a"], [outcome("o/a", "L")], [complete], today=TODAY, head_of=still_pinned)
+    assert readiness.ready, readiness.reason()
+
+
+@pytest.mark.parametrize("missing_field", ["external_cause", "alternatives_attempted", "evidence_ref",
+                                            "follow_up_owner"])
+def test_schema_version_2_rejects_each_missing_field_individually(missing_field: str) -> None:
+    fields = {
+        "external_cause": "upstream has no build for this platform",
+        "alternatives_attempted": "R36(a): vendoring and a source build were tried",
+        "evidence_ref": "docs/DECISION_LOG.md 2026-11-13",
+        "follow_up_owner": "repo-presenter supervisor",
+    }
+    del fields[missing_field]
+    cell = r24("o/a", schema_version=2, **fields)
+    assert missing_field in str(_bad_terminal_error([cell]))
+
+
+def test_schema_version_1_terminal_cell_validates_unchanged() -> None:
+    """Today's shape (no schema_version field at all, or an explicit 1) never needs the new evidence
+    fields -- TC-042a gets a real per-entry migration window, not a forced, all-at-once bump."""
+    cell = r24("o/a")
+    assert "schema_version" not in cell
+    readiness = evaluate(["o/a"], [outcome("o/a", "L")], [cell], today=TODAY, head_of=still_pinned)
+    assert readiness.ready
+    explicit = r24("o/a", schema_version=1)
+    assert evaluate(["o/a"], [outcome("o/a", "L")], [explicit], today=TODAY, head_of=still_pinned).ready
+
+
+def _bad_terminal_error(cells: list[dict[str, Any]]) -> str:
+    result = evaluate(["o/a"], [outcome("o/a", "L")], cells, today=TODAY, head_of=still_pinned)
+    assert not result.ready and result.error, "expected a validation failure (fail closed)"
+    return result.error
