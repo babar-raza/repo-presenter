@@ -1,0 +1,44 @@
+
+===== CLEAN RUN 1 =====
+$ python -m pytest tests/test_scheduled_cohort_selection.py tests/propose/test_portfolio_gate.py -q
+--- stdout ---
+...............................................................          [100%]
+63 passed in 4.34s
+
+--- stderr ---
+
+
+===== CLEAN RUN 2 =====
+$ python -m pytest tests/test_scheduled_cohort_selection.py tests/propose/test_portfolio_gate.py -q
+--- stdout ---
+...............................................................          [100%]
+63 passed in 1.12s
+
+--- stderr ---
+
+
+===== NEGATIVE CONTROL (checks MUST now fail) =====
+mutated: M scripts/select_scheduled_cohort.py
+$ python -m pytest tests/test_scheduled_cohort_selection.py tests/propose/test_portfolio_gate.py -q
+--- stdout ---
+
+=================================== ERRORS ====================================
+__________ ERROR collecting tests/test_scheduled_cohort_selection.py __________
+ImportError while importing test module 'C:\Users\babar\Documents\GitHub\repo-presenter\.gatectl-worktrees\wt-0fnk5rmx\tests\test_scheduled_cohort_selection.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+C:\Users\babar\AppData\Local\Programs\Python\Python312\Lib\importlib\__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\test_scheduled_cohort_selection.py:16: in <module>
+    from scripts.select_scheduled_cohort import (
+scripts\select_scheduled_cohort.py:94: in <module>
+    from repo_presenter.propose.portfolio_gate import recorded_terminal_DISABLED
+E   ImportError: cannot import name 'recorded_terminal_DISABLED' from 'repo_presenter.propose.portfolio_gate' (C:\Users\babar\Documents\GitHub\repo-presenter\.gatectl-worktrees\wt-0fnk5rmx\src\repo_presenter\propose\portfolio_gate.py)
+=========================== short test summary info ===========================
+ERROR tests/test_scheduled_cohort_selection.py
+!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+1 error in 0.72s
+
+--- stderr ---
+

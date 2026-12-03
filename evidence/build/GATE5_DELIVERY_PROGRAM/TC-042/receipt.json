@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "card": "TC-042",
+  "gate": "GATE5_DELIVERY_PROGRAM",
+  "generated_by": "gatecli",
+  "generated_at": "2026-12-03T10:55:05Z",
+  "base_rev": "99b7aec2c7df9adfa1ae4ee9317041797897960f",
+  "head_rev": "a2f819d9db0613e4bc6a316254ce3f3825e560de",
+  "card_sha256": "74bb53436af73bf1394434e7f60b00b270434fe2a10baf2ad00f8cb2d0c57bb4",
+  "checker_fileset_sha256": "ae605428ea4ab8040d9e728b87565c667f2e008aedb62a2e6d6148bf2248f191",
+  "checker_fileset_scheme": "v3",
+  "fingerprint": {
+    "python": "3.12.10",
+    "platform": "Windows-11-10.0.26300-SP0"
+  },
+  "scope": {
+    "ok": true,
+    "changed_paths": [
+      "scripts/select_scheduled_cohort.py",
+      "src/repo_presenter/propose/portfolio_gate.py",
+      "tests/propose/test_portfolio_gate.py",
+      "tests/test_scheduled_cohort_selection.py"
+    ],
+    "violations": [],
+    "evaluated": true
+  },
+  "runs": [
+    {
+      "run": 1,
+      "checks": [
+        {
+          "command": "python -m pytest tests/test_scheduled_cohort_selection.py tests/propose/test_portfolio_gate.py -q",
+          "exit_code": 0,
+          "duration_s": 6.896,
+          "stdout_sha256": "4c605c65dfd9eadaae9f74dbb0e68ea4bf296ee124fea7e93feaa89cb728a963"
+        }
+      ],
+      "all_passed": true
+    },
+    {
+      "run": 2,
+      "checks": [
+        {
+          "command": "python -m pytest tests/test_scheduled_cohort_selection.py tests/propose/test_portfolio_gate.py -q",
+          "exit_code": 0,
+          "duration_s": 3.086,
+          "stdout_sha256": "84f95d01685bb2497730190085f4eabbf5df683daaf31cf39d20fbfe42353139"
+        }
+      ],
+      "all_passed": true
+    }
+  ],
+  "negative_control": {
+    "kind": "mutate",
+    "patch": "python -X utf8 -c \"import pathlib; p = pathlib.Path('scripts/select_scheduled_cohort.py'); t = p.read_text(encoding='utf-8'); assert 'recorded_terminal' in t, 'fix not present yet'; p.write_text(t.replace('recorded_terminal', 'recorded_terminal_DISABLED'), encoding='utf-8')\"",
+    "patch_sha256": "1d8a9bf030b47c850a86817df0406c470387d054f0a6c92da352d29029d04d17",
+    "applied": true,
+    "patch_applied_failed": true,
+    "exit_codes": [
+      2
+    ],
+    "tree_changed": [
+      "M scripts/select_scheduled_cohort.py"
+    ]
+  },
+  "accepted": true,
+  "reason": "all gates passed"
+}

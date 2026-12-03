@@ -3938,8 +3938,8 @@ items:
     status: active
     implementation_path: "project/taskcards/TC-042.yaml (worker: logic unification) -> project/taskcards/TC-042a.yaml (supervisor: data/terminal_cells.json migration, depends_on TC-042)"
     acceptance: "TC-042 and TC-042a both ACCEPTED; PSD Java Lane R's real terminal_cells.json entry becomes schedulable again (A-8)"
-    evidence: []
-    next_action: "TC-042 dispatched 2026-12-03; TC-042a dispatched only once TC-042 is ACCEPTED"
+    evidence: ["reverified: TC-042"]
+    next_action: "TC-042 ACCEPTED 2026-12-03 (ops/gatecli.py review TC-042 --base 99b7aec2 --head a2f819d9, commit ec6facbc on main); TC-042a now dispatchable"
     updated: "2026-12-03"
 
   - id: BL-900

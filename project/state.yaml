@@ -220,7 +220,7 @@ owner_review_status:
 
 release_gate_dashboard:
   generated_by: gatecli
-  generated_at: '2026-12-03T10:31:51Z'
+  generated_at: '2026-12-03T10:56:15Z'
   note: Tool-generated from gateverify.rebuild_state() -- never hand-edit this block.
     Historical current_gate/active_work_item below are preserved bootstrap-era narrative,
     not this cursor; this block is the real, evidence-derived release-gate status
@@ -566,16 +566,16 @@ release_gate_dashboard:
     blocker: null
   - id: TC-042
     gate: GATE5_DELIVERY_PROGRAM
+    status: ACCEPTED
+    attempt: 0
+    blocker: null
+    commit: a2f819d9db0613e4bc6a316254ce3f3825e560de
+    receipt: GATE5_DELIVERY_PROGRAM/TC-042/receipt.json
+  - id: TC-042a
+    gate: GATE5_DELIVERY_PROGRAM
     status: READY
     attempt: 0
     blocker: null
-  - id: TC-042a
-    gate: GATE5_DELIVERY_PROGRAM
-    status: AWAITING_PREREQUISITE
-    attempt: 0
-    blocker:
-      class: AWAITING_PREREQUISITE
-      summary: depends on TC-042, not yet accepted
   - id: TC-044
     gate: GATE5_DELIVERY_PROGRAM
     status: READY
@@ -606,7 +606,7 @@ release_gate_dashboard:
   - TC-038
   - TC-040
   - TC-041
-  - TC-042
+  - TC-042a
   - TC-044
 current_gate:
   id: P1_PORTFOLIO_SCALE
