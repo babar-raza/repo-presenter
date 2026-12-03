@@ -1,11 +1,17 @@
 """Pinned, push-neutered, read-only clones under ``runs/``.
 
-The only git verbs ever issued against a real remote here are ``ls-remote``, ``clone`` and, for
-compiled build inputs only, ``lfs pull`` (``pull_lfs_build_inputs``); every one only reads. The
-remote's default-branch revision is observed first, the clone is taken, and the checked-out
-revision must equal the observed one or the clone fails closed; a race with an upstream push is
-therefore a visible failure, never a silently different snapshot. Every clone is neutered and
-hooked, then independently verified before it is returned.
+The only git verbs ever issued against a real remote here are ``ls-remote``, ``clone``, ``fetch``
+and, for compiled build inputs only, ``lfs pull`` (``pull_lfs_build_inputs``); every one only
+reads. The remote's default-branch revision is observed first, the clone is taken, and the
+checked-out revision must equal the observed one or the clone fails closed; a race with an
+upstream push is therefore a visible failure, never a silently different snapshot. Every clone is
+neutered and hooked, then independently verified before it is returned.
+
+``clone_at_revision`` (TC-030, R46 frozen-code trust proof's REPLAYED-mode cells, plan sec 6) is
+the one exception to "the checked-out revision must equal the OBSERVED one": its revision is
+caller-supplied, not freshly observed via ``ls-remote``, because it exists to pin a past snapshot
+on purpose. It still only reads (``init`` + ``remote add`` + ``fetch`` + ``checkout``, never a
+push) and is still neutered, hooked and verified identically before it is returned.
 
 Ported (REUSE, verbatim apart from the import path) from the old repository-presenter project,
 2026-10-23, after a research fork confirmed it is a bounded, single-pass port (every dependency
@@ -212,6 +218,90 @@ def pull_lfs_build_inputs(
     return result.returncode == 0
 
 
+def clone_at_revision(
+    clone_url: str,
+    revision: str,
+    destination: Path,
+    *,
+    token: str | None = None,
+    timeout: float = CLONE_TIMEOUT_SECONDS,
+    sleep: Callable[[float], None] = time.sleep,
+) -> ReadOnlyClone:
+    """Clone and check out an exact, caller-chosen revision -- not necessarily the live
+    default-branch tip.
+
+    ``clone_pinned`` above assumes its own ``revision`` argument IS the current default-branch
+    tip: it takes a shallow ``--depth 1`` clone of the branch and then only VERIFIES that HEAD
+    still matches (a race-with-an-upstream-push guard). That assumption breaks for an arbitrary
+    historical SHA, which a shallow branch clone never contains unless it happens to be the live
+    tip. This inits an empty repository and fetches exactly ``revision`` instead of the branch,
+    so the R46 frozen-code trust proof's REPLAYED-mode cells (``pinned_read_only_clone``'s
+    ``pinned_revision`` parameter) can pin a past revision deterministically.
+    """
+    if destination.exists():
+        force_rmtree(destination)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+
+    def clone_once() -> None:
+        destination.mkdir(parents=True, exist_ok=True)
+        init = run_git(["init", "-q", str(destination)], timeout=timeout)
+        if init.returncode != 0:
+            raise GitSafetyError(f"cannot initialize {destination}: {init.stderr}")
+        # A named `origin` remote, exactly as a real `git clone` leaves behind: `neuter_push` and
+        # `verify_push_blocked` below both read/write the remote named `origin`, and a bare
+        # `fetch <url> <revision>` (no remote name) never creates one.
+        remote_add = run_git(
+            ["remote", "add", "origin", clone_url], cwd=destination, timeout=timeout
+        )
+        if remote_add.returncode != 0:
+            raise GitSafetyError(
+                f"cannot add the origin remote in {destination}: {remote_add.stderr}"
+            )
+        result = run_git(
+            ["fetch", "--depth", "1", "--no-tags", "origin", revision],
+            cwd=destination,
+            timeout=timeout,
+            env={"GIT_LFS_SKIP_SMUDGE": "1", **_github_read_auth_env(clone_url, token)},
+        )
+        if result.returncode == 0:
+            return
+        if destination.exists():
+            force_rmtree(destination)
+        if _is_transient_clone_failure(result):
+            raise RetryableOperationError(f"transient fetch failure: {result.stderr}")
+        raise GitSafetyError(f"fetch of {revision} from {clone_url} failed: {result.stderr}")
+
+    try:
+        run_with_retry("clone", clone_once, sleep=sleep)
+    except RetryableOperationError as exc:
+        raise GitSafetyError(
+            f"fetch of {revision} from {clone_url} failed after {MAX_CLONE_ATTEMPTS} attempts: {exc}"
+        ) from exc
+
+    checkout = run_git(["checkout", "--detach", "FETCH_HEAD"], cwd=destination, timeout=timeout)
+    if checkout.returncode != 0:
+        raise GitSafetyError(
+            f"cannot check out the fetched revision {revision} of {clone_url}: {checkout.stderr}"
+        )
+
+    head = run_git(["rev-parse", "HEAD"], cwd=destination, timeout=10)
+    if head.returncode != 0:
+        raise GitSafetyError(f"cannot read the checked-out revision of {clone_url}: {head.stderr}")
+    checked_out = head.stdout.strip()
+    if checked_out != revision:
+        raise GitSafetyError(
+            f"checked out {checked_out} of {clone_url}, not the pinned revision {revision}"
+        )
+
+    pull_lfs_build_inputs(destination, token=token, clone_url=clone_url)
+    neuter_push(destination)
+    install_pre_push_hook(destination)
+    proof = verify_push_blocked(destination)
+    if not proof.ok:
+        raise GitSafetyError(f"push is not proven blocked in {destination}: {proof.detail}")
+    return ReadOnlyClone(path=destination, clone_url=clone_url, revision=revision, proof=proof)
+
+
 def pinned_read_only_clone(
     clone_url: str,
     destination: Path,
@@ -219,8 +309,21 @@ def pinned_read_only_clone(
     token: str | None = None,
     timeout: float = CLONE_TIMEOUT_SECONDS,
     sleep: Callable[[float], None] = time.sleep,
+    pinned_revision: str | None = None,
 ) -> ReadOnlyClone:
-    """Observe the remote default-branch revision, then clone pinned to it."""
+    """Observe the remote default-branch revision, then clone pinned to it.
+
+    ``pinned_revision``, when given, skips the ``ls-remote`` observation and clones/checks out
+    exactly that revision instead of the live default-branch head (``clone_at_revision``) -- the
+    R46 frozen-code trust proof's REPLAYED-mode cells (TC-030, plan sec 6), which must read the
+    SAME upstream snapshot on every pass, not whatever the default branch happens to be the day a
+    pass runs. ``None`` (the default) is today's always-latest behavior, unchanged: every existing
+    caller passes nothing here and is unaffected.
+    """
+    if pinned_revision is not None:
+        return clone_at_revision(
+            clone_url, pinned_revision, destination, token=token, timeout=timeout, sleep=sleep
+        )
     failure_detail: list[str] = []
     revision = remote_head_revision(clone_url, token=token, failure_detail=failure_detail)
     if revision is None:

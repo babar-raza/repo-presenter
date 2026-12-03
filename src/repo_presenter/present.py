@@ -116,11 +116,17 @@ def facts_pipeline(
     workdir: Path,
     facts_dir: Path,
     registry_path: Path,
+    pinned_revision: str | None = None,
 ) -> FactsManifest:
     """The untrusted-code half: clone the default branch (public, no credential), build the facts
-    (this executes the repository's examples), and write the facts artifact."""
+    (this executes the repository's examples), and write the facts artifact.
+
+    ``pinned_revision``, when given, clones exactly that revision instead of the live default
+    branch head (the R46 frozen-code trust proof's REPLAYED-mode cells, TC-030, plan sec 6);
+    ``None`` (the default) is today's hosted behavior, unchanged.
+    """
     clone = pinned_read_only_clone(
-        _clone_url(repository), workdir / "clone", token=None
+        _clone_url(repository), workdir / "clone", token=None, pinned_revision=pinned_revision
     )
     document = build_lane_l_facts(
         repository,
@@ -528,10 +534,19 @@ def combined_pipeline(
     registry_path: Path,
     lane: str = LANE_R,
     refresh: bool = False,
+    pinned_revision: str | None = None,
 ) -> None:
-    """Facts and the lane in one process: local and offline use only, never hosted."""
+    """Facts and the lane in one process: local and offline use only, never hosted.
+
+    ``pinned_revision``, when given, clones exactly that revision instead of the live default
+    branch head (the R46 frozen-code trust proof's REPLAYED-mode cells, TC-030, plan sec 6);
+    ``None`` (the default) is today's local/offline behavior, unchanged.
+    """
     clone = pinned_read_only_clone(
-        _clone_url(repository), workdir / "clone", token=read_token
+        _clone_url(repository),
+        workdir / "clone",
+        token=read_token,
+        pinned_revision=pinned_revision,
     )
     document = build_lane_l_facts(
         repository,
@@ -698,6 +713,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         "skip, no re-certification instead, full generation; the existing seal is replaced only "
         "if the new candidate passes every gate",
     )
+    parser.add_argument(
+        "--pinned-revision",
+        default=None,
+        help="R46 frozen-code trust proof (TC-030, plan sec 6) REPLAYED-mode cells only: clone and "
+        "check out exactly this revision instead of the live default-branch head, on the `facts` "
+        "stage and the `combined` stage. Omitted (the default), every stage keeps today's "
+        "always-latest behavior unchanged.",
+    )
     args = parser.parse_args(argv)
 
     if args.refresh and args.lane != LANE_R:
@@ -731,6 +754,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 workdir=args.workdir,
                 facts_dir=args.facts_dir,
                 registry_path=args.registry,
+                pinned_revision=args.pinned_revision,
             )
         except PresenterError as exc:
             print(
@@ -766,6 +790,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 registry_path=args.registry,
                 lane=args.lane,
                 refresh=args.refresh,
+                pinned_revision=args.pinned_revision,
             )
         else:
             cascade_pipeline(
