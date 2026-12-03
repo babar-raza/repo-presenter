@@ -1,0 +1,54 @@
+id: TC-044a
+gate: GATE5_DELIVERY_PROGRAM
+track: php-extractor-activation
+executor: supervisor
+purpose: >
+  SCOPE NOTE: executor is supervisor because the write_path is data/registry.json, GLOBAL_DENY to every worker
+  card.
+
+  CONTINGENT on the owner's sec 13 decision to widen the active portfolio to 40 (this flip is itself the scope
+  widening, not a routine data edit). Flip aspose-cells-foss/Aspose.Cells-FOSS-for-PHP's active field from false
+  to true (mode stays "dry_run" -- confirmed six other platforms already combine active:true with
+  mode:"dry_run", so no mode change is implied or needed). Re-verify the resulting 40th-member denominator effect
+  on R44 (85% bar) and R46 (trust-proof scope, sec 6.3's own 39-vs-40 question) before either bar is reported
+  against the new count.
+depends_on:
+  - TC-044
+write_paths:
+  - data/registry.json
+satisfies:
+  - REQ-PHP-002
+source_refs:
+  - file: data/registry.json
+    anchor: "aspose-cells-foss/Aspose.Cells-FOSS-for-PHP"
+  - file: docs/RULINGS.md
+    anchor: "R44"
+inputs: []
+actions:
+  - "Flip the PHP entry's active field to true in data/registry.json."
+  - "Re-run the official delivery count (A-1/A-2's own mechanism) and confirm it reports 40, not 39, with the
+     exclusion-aware reasoning line naming the change."
+  - "Record the denominator change in docs/DECISION_LOG.md, citing TC-044/TC-044a and R29."
+checks:
+  - command: |-
+      python ops/checks/backlog_check.py
+    expect: exit 0
+    timeout_seconds: 60
+    proves:
+      - REQ-PHP-002
+requires:
+  - python
+network: false
+negative_control:
+  mutate: |-
+    python -X utf8 -c "import pathlib,json; p = pathlib.Path('data/registry.json'); d = json.loads(p.read_text()); [e.update(active=False) for e in d.get('families', d) if isinstance(e, dict) and e.get('platform')=='php']"
+  rationale: >
+    Flips the entry back to inactive. The dispatch precondition (TC-044 already ACCEPTED) must still hold
+    regardless; this control proves the count re-run actually reads the live registry value rather than a
+    cached assumption.
+evidence:
+  - data/registry.json
+closeout:
+  - "Dispatched only after the owner authorizes the active-portfolio widening (sec 13). If declined, TC-044's
+     plugin stays built and tested but the registry entry stays active:false, unchanged from today."
+recovery: "Revert active to false; the count returns to 39, matching today's figure exactly."

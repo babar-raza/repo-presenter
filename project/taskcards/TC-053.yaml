@@ -1,0 +1,75 @@
+id: TC-053
+gate: GATE5_DELIVERY_PROGRAM
+track: scheduled-dispatch-authorization
+executor: supervisor
+purpose: >
+  SCOPE NOTE: executor is supervisor because the write_path is data/scheduled_execution_policy.json, data/**
+  -- confirmed NOT in SUPERVISOR_CARD_DENY (ops/gatectl.py:63-78), so a supervisor-executor card may write it,
+  unlike ops/**/schemas/**/project/**.
+
+  Formalizes A-11's flip (plan sec 4/9/14) into a real, governed, reviewable action instead of an ad hoc
+  supervisor edit -- fourth artifact's own mega-gate-card concept (v7 TC-053), independently justified: a flip
+  this consequential (hands both lanes' scheduling to code this round found and fixed real defects in) should
+  go through the same ops/gatecli.py review a worker card would, not a bare file edit with no falsifier.
+
+  Sets scheduled_execution_authorized: true in data/scheduled_execution_policy.json. The full AND-gate (sec 9
+  Phase 3, authoritative) is expressed below as real depends_on edges, not only as prose: TC-030 + TC-030a (R46
+  proof machinery) pass AND the real hosted A-10 pass completes with a passing scorecard (verified by this
+  card's own checks reading the proof's own evidence bundle, sec 16.7) AND TC-041 (Lane L no-action integrity)
+  AND TC-042 + TC-042a (terminal-state consistency) AND A-6(4)/(5)'s M9 batch has cleared for every cell it can
+  reach in its current round(s) (verified by this card's own checks reading the M9 acceptance records) AND A-7's
+  governance pair (branch (a) live, or branch (b) with the owner-authorized fork redesign, per sec 12) is
+  resolved in whichever direction the owner chose.
+
+  B-5 (Lane L trigger wiring) is confirmed already wired and tested (sec 0a) and is NOT a depends_on edge here --
+  carried forward as an already-satisfied condition, consistent with sec 9's own statement that B-5 is not a
+  Phase-3 item at all.
+depends_on:
+  - TC-030a
+  - TC-041
+  - TC-042a
+write_paths:
+  - data/scheduled_execution_policy.json
+satisfies:
+  - REQ-SCHED-001
+source_refs:
+  - file: data/scheduled_execution_policy.json
+    anchor: "scheduled_execution_authorized"
+  - file: docs/RULINGS.md
+    anchor: "R44"
+inputs: []
+actions:
+  - "Confirm, before writing anything: TC-030a's own card is ACCEPTED (gatecli validate), the real hosted A-10
+     pass has a passing scorecard on file (sec 16.7's evidence bundle), TC-041 and TC-042a are both ACCEPTED,
+     A-6(4)/(5)'s M9 batch has a passing audit_passed record for every cell it can currently reach, and A-7's
+     governance pair has a recorded disposition (either branch)."
+  - "Only if every one of the above holds, set scheduled_execution_authorized: true in
+     data/scheduled_execution_policy.json."
+  - "Record the flip in docs/DECISION_LOG.md, citing every prerequisite card's acceptance evidence by id."
+checks:
+  - command: |-
+      python ops/checks/backlog_check.py && python ops/gatecli.py validate
+    expect: exit 0
+    timeout_seconds: 120
+    proves:
+      - REQ-SCHED-001
+requires:
+  - python
+network: false
+negative_control:
+  mutate: |-
+    python -X utf8 -c "import pathlib,json; p = pathlib.Path('data/scheduled_execution_policy.json'); d = json.loads(p.read_text()); d['scheduled_execution_authorized'] = True; p.write_text(json.dumps(d, indent=2), encoding='utf-8')"
+  rationale: >
+    Flips the flag without any prerequisite having actually been checked. This card's own pre-write
+    confirmation step must be re-run and must refuse to have produced this state on its own -- proving the
+    dispatch precondition is actually gated on the listed prerequisites' real, current status, not merely
+    assumed true.
+evidence:
+  - data/scheduled_execution_policy.json
+closeout:
+  - "This card flips the one flag only. It does not itself verify any prerequisite card's correctness beyond
+     reading its already-recorded ACCEPTED/passing status -- if a prerequisite's own acceptance was wrongly
+     granted, that is a defect in the prerequisite's own review, not something this card re-checks from
+     scratch."
+recovery: "Revert scheduled_execution_authorized to false; every scheduled workflow's existing fail-closed no-op
+  behavior (confirmed throughout this plan, e.g. the cohort job's own 'action: none' reporting) is unchanged."

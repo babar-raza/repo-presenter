@@ -220,7 +220,7 @@ owner_review_status:
 
 release_gate_dashboard:
   generated_by: gatecli
-  generated_at: '2026-11-22T05:50:06Z'
+  generated_at: '2026-12-03T10:31:51Z'
   note: Tool-generated from gateverify.rebuild_state() -- never hand-edit this block.
     Historical current_gate/active_work_item below are preserved bootstrap-era narrative,
     not this cursor; this block is the real, evidence-derived release-gate status
@@ -515,10 +515,99 @@ release_gate_dashboard:
     blocker: null
     commit: 7d7a276df23dde2cba32c3f54a604e63f1930603
     receipt: GATE5_DELIVERY_PROGRAM/TC-029a/receipt.json
+  - id: TC-030
+    gate: GATE5_DELIVERY_PROGRAM
+    status: READY
+    attempt: 0
+    blocker: null
+  - id: TC-030a
+    gate: GATE5_DELIVERY_PROGRAM
+    status: AWAITING_PREREQUISITE
+    attempt: 0
+    blocker:
+      class: AWAITING_PREREQUISITE
+      summary: depends on TC-030, not yet accepted
+  - id: TC-031
+    gate: GATE5_DELIVERY_PROGRAM
+    status: READY
+    attempt: 0
+    blocker: null
+  - id: TC-031a
+    gate: GATE5_DELIVERY_PROGRAM
+    status: AWAITING_PREREQUISITE
+    attempt: 0
+    blocker:
+      class: AWAITING_PREREQUISITE
+      summary: depends on TC-031, not yet accepted
+  - id: TC-032
+    gate: GATE5_DELIVERY_PROGRAM
+    status: READY
+    attempt: 0
+    blocker: null
+  - id: TC-033
+    gate: GATE5_DELIVERY_PROGRAM
+    status: READY
+    attempt: 0
+    blocker: null
+  - id: TC-038
+    gate: GATE5_DELIVERY_PROGRAM
+    status: READY
+    attempt: 0
+    blocker: null
+  - id: TC-040
+    gate: GATE5_DELIVERY_PROGRAM
+    status: READY
+    attempt: 0
+    blocker: null
+  - id: TC-041
+    gate: GATE5_DELIVERY_PROGRAM
+    status: READY
+    attempt: 0
+    blocker: null
+  - id: TC-042
+    gate: GATE5_DELIVERY_PROGRAM
+    status: READY
+    attempt: 0
+    blocker: null
+  - id: TC-042a
+    gate: GATE5_DELIVERY_PROGRAM
+    status: AWAITING_PREREQUISITE
+    attempt: 0
+    blocker:
+      class: AWAITING_PREREQUISITE
+      summary: depends on TC-042, not yet accepted
+  - id: TC-044
+    gate: GATE5_DELIVERY_PROGRAM
+    status: READY
+    attempt: 0
+    blocker: null
+  - id: TC-044a
+    gate: GATE5_DELIVERY_PROGRAM
+    status: AWAITING_PREREQUISITE
+    attempt: 0
+    blocker:
+      class: AWAITING_PREREQUISITE
+      summary: depends on TC-044, not yet accepted
+  - id: TC-053
+    gate: GATE5_DELIVERY_PROGRAM
+    status: AWAITING_PREREQUISITE
+    attempt: 0
+    blocker:
+      class: AWAITING_PREREQUISITE
+      summary: depends on TC-030a, TC-041, TC-042a, not yet accepted
   ready:
   - TC-005
   - TC-011
   - TC-012b
+  - TC-030
+  - TC-031
+  - TC-032
+  - TC-033
+  - TC-038
+  - TC-040
+  - TC-041
+  - TC-042
+  - TC-044
 current_gate:
   id: P1_PORTFOLIO_SCALE
   status: ACCEPTED

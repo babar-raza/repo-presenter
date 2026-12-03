@@ -1,0 +1,118 @@
+id: TC-038
+gate: GATE5_DELIVERY_PROGRAM
+track: governance-credential-migration
+executor: supervisor
+purpose: >
+  SCOPE NOTE: executor is supervisor because every write_path is under .github/**, GLOBAL_DENY to
+  every worker card.
+
+  CORRECTED (second-pass review, single-go hardening): an earlier draft of this plan classified this
+  card as needing no owner decision ("Environments are a routine Settings action"). That is wrong by
+  this project's own standing rule -- ops/SUPERVISOR.md's 2026-11-06 owner operating directive names
+  "environments" explicitly, alongside secrets/App-installation/org-permissions, as one of the
+  actions that reach the owner. `.github/CODEOWNERS`'s own header comment makes the same point about
+  the adjacent branch-protection toggle: "that toggle is the owner's own GitHub repository-settings
+  action, not something committable here."
+
+  CORRECTED AGAIN (IR-009, second-pass review): an earlier draft of this card split its own
+  execution into "commit the `environment:` YAML key now; create the Environment and copy the
+  secret later." That ordering is unsafe, not just procedurally premature: if the `environment:` key
+  is committed and merged before the named Environment exists with the secret already copied into
+  it, the job's secret reference resolves to nothing (or to a bare, auto-created, unprotected
+  Environment GitHub may create on first reference) -- either way the job can fail or, worse, run
+  with a weaker guarantee than before the "fix" landed. The correct order, reused from IR-009's own
+  required remediation ("establish the protected destination and harmless sentinel verification
+  first; only then merge the workflow references"), is: (1) owner creates the Environment, restricted
+  to `main`; (2) the secret value is copied into that Environment's own store and verified with a
+  dummy sentinel; (3) ONLY THEN is the `environment:` key committed into the job YAML -- by which
+  point it is a safe, ordinary file edit, since the thing it references already exists and works.
+  Steps (1)-(2) require the owner; step (3) does not, but cannot run before them. This card is
+  therefore NOT split into an executable-now half and a pending half -- the whole card is contingent
+  on the owner completing (1)-(2) first, reported as one named, pending action item (plan sec 13),
+  never dispatched speculatively on the assumption that gh CLI could technically reach the endpoint.
+
+  A-7 part 4, stage 1 only (the two highest-exposure, schedule-triggered, no-cross-workflow-risk
+  jobs): add environment: scoping to audit-seed.yml's audit job and present.yml's present job, both
+  of which read secrets.GPT_OSS_ENDPOINT/secrets.GPT_OSS_API_KEY today with zero Environment
+  protection (confirmed this round via gh api: only the acceptance-audit environment's branch_policy
+  rule protects the seed/score/write jobs; these two read the identical repository-level secret with
+  no protection at all). This card does NOT migrate the workflow_call-chained jobs (propose.yml,
+  issues.yml's maintain job, tc-009a-mint-proof.yml) -- those are stage 2, gated on a disposable test
+  run confirming reusable-workflow Environment-approval behavior first, tracked separately, not
+  bundled into this card to avoid conflating two different risk levels under one check.
+
+  SWARM/FILE-OWNERSHIP NOTE: this card and TC-030a both write .github/workflows/present.yml
+  (different jobs/sections). They must not run concurrently -- see plan sec 16's lane table.
+
+  Migration mechanics, exact: create (or reuse, if already suitable) an Environment restricted to
+  main; copy the secret value into that Environment's own store (never a reference to the
+  repository-level copy); add environment: to both jobs; confirm with a harmless dummy sentinel value
+  that each job reads the Environment copy; only after both are migrated and verified does the
+  repository-level GPT_OSS_ENDPOINT/GPT_OSS_API_KEY pair get deleted, in the same change, since both
+  currently share that one repository-level copy and deleting it before both are migrated would break
+  whichever job hasn't moved. Schedule the deletion step for a window with no in_progress run of
+  either workflow (gh run list --status in_progress). Verification is a successful run of each
+  migrated job AFTER the repository-level copy is deleted, not merely an edited YAML file. Rollback,
+  CORRECTED (found as a missed duplicate during the fourth-pass review -- this exact sentence had
+  already been fixed in this card's own recovery: field and in A-7 part 4's prose, but survived
+  unchanged here in purpose:, exactly the propagation failure this round was asked to hunt for): if a
+  migrated job fails for an Environment-approval reason, the job FAILS CLOSED -- no secret, no spend
+  -- and the failure is diagnosed at the Environment configuration; the repository-level secret is
+  NEVER automatically re-added, since that would be a re-exposure contradicting this plan's own
+  PH-25/PH-29 dispositions. Re-exposing the repository-level secret, if sustained failure ever
+  genuinely required it, is itself a new owner-gated decision, never an automatic step this card's
+  own failure triggers. Negative testing uses only a dummy value (test-sentinel-not-a-real-key),
+  never the real credential.
+depends_on: []
+write_paths:
+  - .github/workflows/audit-seed.yml
+  - .github/workflows/present.yml
+satisfies:
+  - REQ-GOV-001
+source_refs:
+  - file: .github/workflows/audit-seed.yml
+    anchor: "No environment: the seed key does not exist in this job"
+  - file: .github/workflows/present.yml
+    anchor: "present"
+inputs: []
+actions:
+  - "Add environment: <name> to audit-seed.yml's audit job and present.yml's present job, both
+     restricted to main via the Environment's own deployment-branch policy."
+  - "Copy GPT_OSS_ENDPOINT/GPT_OSS_API_KEY into that Environment's secret store as separate copies."
+  - "Confirm, with a dummy sentinel value, that both jobs read the Environment copy, not the
+     repository-level one."
+  - "After both are verified, and no in_progress run of either workflow exists, delete the
+     repository-level GPT_OSS_ENDPOINT/GPT_OSS_API_KEY secrets."
+  - "Run a real hosted invocation of each job after deletion as the actual closing evidence."
+checks:
+  - command: |-
+      python -m pytest tests/test_present.py tests/test_audit_seed_workflow.py -q
+    expect: exit 0
+    timeout_seconds: 180
+    proves:
+      - REQ-GOV-001
+requires:
+  - python
+network: false
+negative_control:
+  mutate: |-
+    python -X utf8 -c "import pathlib; p = pathlib.Path('.github/workflows/present.yml'); t = p.read_text(encoding='utf-8'); p.write_text(t.replace('environment:', 'environment_DISABLED:', 1), encoding='utf-8')"
+  rationale: >
+    Removes the Environment binding from the present job. Must fail the workflow-shape test that
+    checks for its presence, proving that test actually verifies the Environment key exists rather
+    than merely that the workflow file parses.
+evidence:
+  - .github/workflows/audit-seed.yml
+  - .github/workflows/present.yml
+closeout:
+  - "Stage 1 only. Stage 2 (the workflow_call-chained jobs) is a separate, later action gated on a
+     disposable test run of reusable-workflow Environment-approval behavior; it is not claimed as
+     closed by this card."
+  - "The workflow-file edit (environment: key) may be committed now. Actual Environment creation and
+     secret-copy are owner-gated (corrected, this card's purpose note) -- report them as one named,
+     pending action item rather than executing them speculatively."
+recovery: "Corrected (IR-009): revert the environment: key additions so both jobs read no secret at
+  all (fail closed, zero spend, zero exposure) if the Environment migration itself needs to be
+  undone -- NOT re-adding the repository-level secret, which would be a re-exposure contradicting
+  this plan's own PH-25/PH-29 dispositions. Re-exposing the repository-level secret, if ever
+  genuinely required, is a separate, owner-gated decision, not this card's automatic rollback."

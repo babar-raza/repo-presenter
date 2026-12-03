@@ -1,0 +1,64 @@
+id: TC-031
+gate: GATE5_DELIVERY_PROGRAM
+track: effects-github-issues
+executor: worker
+purpose: >
+  Prove the sandbox issue-lifecycle guard is actually invoked on the real call path, and add a static
+  guarantee that a future matrix leg can never silently drift from the configured sandbox target.
+  Confirmed this round: data/sandbox_write_target.json authorizes pull_request/issue/issue_comment
+  effects against babar-raza/repo-presenter; src/repo_presenter/sandbox_scope.py's
+  issue_write_refusal reads that file directly and refuses any other repository by exact-name
+  comparison; issues.yml's matrix today has exactly two legs (3D TypeScript, mint:true; TeX Python,
+  mint:false), neither of which is the sandbox. This card writes tests only -- the matrix leg itself
+  is .github/workflows/issues.yml, GLOBAL_DENY to any worker card, and is TC-031a.
+depends_on: []
+write_paths:
+  - tests/issues/test_sandbox_matrix_wiring.py
+satisfies:
+  - REQ-ISSUELC-001
+  - REQ-ISSUELC-002
+source_refs:
+  - file: data/sandbox_write_target.json
+    anchor: "repository"
+  - file: src/repo_presenter/sandbox_scope.py
+    anchor: "issue_write_refusal"
+  - file: .github/workflows/issues.yml
+    anchor: "matrix"
+inputs: []
+actions:
+  - "Write tests/issues/test_sandbox_matrix_wiring.py: (a) a static check that reads
+     .github/workflows/issues.yml's matrix and data/sandbox_write_target.json and fails the build if
+     a sandbox-named matrix leg's literal owner/name ever drifts from the configured repository
+     field; (b) a test calling issue_write_refusal with the sandbox repository (expect allow) and a
+     deliberately different repository (expect refusal), proving the guard function itself behaves
+     correctly; (c) a test exercising the actual call path the matrix leg's job would use (fake/mocked
+     GitHub client), confirming the guard is actually invoked before any write call, not merely
+     importable."
+checks:
+  - command: |-
+      python -m pytest tests/issues/test_sandbox_matrix_wiring.py -q
+    expect: exit 0
+    timeout_seconds: 180
+    proves:
+      - REQ-ISSUELC-001
+      - REQ-ISSUELC-002
+requires:
+  - python
+network: false
+negative_control:
+  mutate: |-
+    python -X utf8 -c "import pathlib,json; p=pathlib.Path('data/sandbox_write_target.json'); d=json.loads(p.read_text()); d['sandbox']['repository']='babar-raza/some-other-repo'; p.write_text(json.dumps(d), encoding='utf-8')"
+  rationale: >
+    Changes the configured sandbox target without updating any matrix leg. Must cause the static
+    literal-equality test to fail once a sandbox leg exists (TC-031a) -- proving that test actually
+    compares the two values. Before TC-031a lands, this control targets issue_write_refusal's own
+    guard logic instead (the repository argument no longer matches), which the test suite already
+    exercises at (b).
+evidence:
+  - tests/issues/test_sandbox_matrix_wiring.py
+closeout:
+  - "This card proves wiring correctness; it does not add the matrix leg (TC-031a) and does not
+     create, comment on, close, or reopen a real issue -- that hosted proof cycle is a separate
+     execution step, run only after both cards pass, with its own independently-read evidence."
+recovery: "Revert the new test file; the existing R39-pilot matrix legs and their behavior are
+  unaffected."

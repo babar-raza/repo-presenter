@@ -1,0 +1,100 @@
+id: TC-032
+gate: GATE5_DELIVERY_PROGRAM
+track: acceptance-evidence-integrity
+executor: worker
+purpose: >
+  Fix the canary-propagation gap (HP-003/PH-18/A-14) with exact artifact binding, not revision
+  equality alone. Confirmed by direct code trace this round: seal.py's _write_bundle already computes
+  candidate_canaries() (CANARY_OPERATORS = ("duplicate_paragraph",)) and writes a real result into
+  the sealed bundle's manifest.json; run_acceptance_writer.py's case_evidence() never opens
+  manifest.json for any purpose, and build_records_document hardcodes "canaries": {} for every
+  written record. acceptance_binding()/candidate_sha256 (record.py:444-469) already exist
+  as the project's own exact-digest binding mechanism for the README bytes themselves; this card
+  reuses that same mechanism for the canary field rather than inventing a second one, closing the
+  concrete, confirmed cross-contamination risk named in the register: aspose-pdf-foss/Aspose.PDF-
+  FOSS-for-Cpp appears in M9 batches at a DIFFERENT revision than its real Lane L production cell.
+
+  A mechanism_version field (confirmed absent from every record today) is added so a future change
+  to CANARY_OPERATORS can be told apart from a record sealed before that change, rather than both
+  looking identical.
+
+  Retroactive recompute: re-run the same fixed logic against every existing acceptance-record
+  branch's own already-sealed bundle (24 branches on origin, confirmed this round, run-43208002268
+  through run-45129080547) and report the real measured canary-recoverable / pre-mechanism split --
+  this card does NOT assert the externally-reported "905/427" figures, which could not be reproduced
+  from any script or dataset in this repository this round; it computes and reports the real numbers
+  fresh. R10-safe by construction: every correction is a new appended record, never an edit of an
+  existing one.
+depends_on: []
+write_paths:
+  - scripts/run_acceptance_writer.py
+  - src/repo_presenter/acceptance/record.py
+  - scripts/recompute_canary_evidence.py
+  - tests/test_run_acceptance_writer_canaries.py
+  - tests/acceptance/test_record_canary_binding.py
+  - tests/scripts/test_recompute_canary_evidence.py
+satisfies:
+  - REQ-EVID-001
+  - REQ-EVID-002
+  - REQ-EVID-003
+source_refs:
+  - file: scripts/run_acceptance_writer.py
+    anchor: "case_evidence"
+  - file: src/repo_presenter/acceptance/record.py
+    anchor: "acceptance_binding"
+  - file: src/repo_presenter/readme/bundle/seal.py
+    anchor: "candidate_canaries"
+inputs: []
+actions:
+  - "In case_evidence(), read the matched seal's manifest.json canaries field (the same bundle path
+     already opened for facts.json/README.md) and carry it into CaseEvidence instead of a hardcoded
+     empty dict."
+  - "In build_records_document, write the real per-case canaries value bound by candidate_sha256/
+     acceptance_binding (record.py's existing mechanism) rather than the literal {} at line 411; a
+     record whose matched seal predates CANARY_OPERATORS keeps an explicit NOT_RUN marker per
+     operator, never a silent False."
+  - "Add mechanism_version to AcceptanceRecord and to every newly-written record, sourced from
+     CANARY_OPERATORS's own current tuple identity (e.g. a hash of the tuple), so a future operator
+     addition is detectable against older records."
+  - "Write scripts/recompute_canary_evidence.py: for every acceptance-record branch, for every
+     record, re-open its matched bundle's manifest.json and report (a) the real current canaries
+     value if present, (b) NOT_RUN if the seal predates the mechanism, (c) UNREADABLE if the bundle
+     cannot be read -- never silently skipped. Report the real measured counts, not an assumed split."
+  - "Write tests proving: a record whose matched seal has a real canaries value in manifest.json
+     carries that exact value, not {}; a record whose matched seal is a DIFFERENT revision of the
+     same (repository, lane) than the one actually audited is bound DIGEST_MISMATCH, not silently
+     accepted (the PDF C++ cross-revision case, reproduced as a fixture); mechanism_version differs
+     between a fixture sealed before and after a simulated CANARY_OPERATORS change."
+checks:
+  - command: |-
+      python -m pytest tests/test_run_acceptance_writer_canaries.py tests/acceptance/test_record_canary_binding.py tests/scripts/test_recompute_canary_evidence.py -q
+    expect: exit 0
+    timeout_seconds: 300
+    proves:
+      - REQ-EVID-001
+      - REQ-EVID-002
+      - REQ-EVID-003
+requires:
+  - python
+network: false
+negative_control:
+  mutate: |-
+    python -X utf8 -c "import pathlib; p = pathlib.Path('scripts/run_acceptance_writer.py'); q = chr(34); old = q + 'canaries' + q + ': real_canaries'; new = q + 'canaries' + q + ': {}'; t = p.read_text(encoding='utf-8'); p.write_text(t.replace(old, new), encoding='utf-8')"
+  rationale: >
+    Restores the hardcoded empty dict. Must break the "real canaries value carried through" test. If
+    the worker's implementation names the variable differently, the negative control is updated in
+    the same commit to target whatever name is actually used.
+evidence:
+  - scripts/run_acceptance_writer.py
+  - src/repo_presenter/acceptance/record.py
+  - scripts/recompute_canary_evidence.py
+  - tests/test_run_acceptance_writer_canaries.py
+  - tests/acceptance/test_record_canary_binding.py
+  - tests/scripts/test_recompute_canary_evidence.py
+closeout:
+  - "This card fixes propagation and binding and reports the real retroactive split; it does not
+     promote any historical, failed, seeded, or revision-only evidence into current acceptance, and
+     it does not change audit_passed's own batch-wide gating logic (A-6's scope, not this card's)."
+recovery: "Revert the five write_paths; the hardcoded {} is restored, matching current (gap) behavior
+  exactly -- no record written before this card is affected either way, since corrections are
+  append-only."

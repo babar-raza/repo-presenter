@@ -1,0 +1,82 @@
+id: TC-042a
+gate: GATE5_DELIVERY_PROGRAM
+track: terminal-state-consistency-data
+executor: supervisor
+purpose: >
+  SCOPE NOTE: executor is supervisor because the write_path is data/terminal_cells.json,
+  GLOBAL_DENY to every worker card (this is exactly why TC-042 itself could not touch this file --
+  found and fixed in the same pass this card was added).
+
+  Migrate data/terminal_cells.json to the new schema_version-2 shape TC-042's validator logic now
+  supports: add external_cause, alternatives_attempted, evidence_ref, follow_up_owner to the existing
+  PSD Java entry.
+
+  CORRECTED (second external review, IR-020) -- do not invent field content by transcription if the
+  source record does not actually contain it. The worker must first read the FULL original R36(a)
+  investigation behind the 2026-11-13 decision-log entry (not just that entry's own one-sentence
+  summary) and check, field by field, whether it actually names: the specific external cause (not
+  just "R24 after R36(a)"), the specific alternatives considered and why each was rejected, a
+  concrete evidence reference (a URL, commit, or file -- already present per the existing "evidence"
+  field), and a named follow-up owner/responsibility. If the full investigation genuinely contains
+  enough specific detail for a field, transcribe it faithfully (cite the exact source). If it does
+  NOT -- e.g. "alternatives_attempted" is asserted but never itemized anywhere in the real record --
+  that field is left explicitly marked NEEDS_FOLLOWUP with a one-line note naming what's missing,
+  never filled with invented or paraphrased-beyond-the-source content. A record with any
+  NEEDS_FOLLOWUP field does NOT yet satisfy TC-042's validator as a complete schema_version-2 entry;
+  it is a disclosed, honest partial migration, filed as its own backlog item, not claimed as closed.
+
+  CLOSING THE DOWNGRADE LOOPHOLE (IR-020, corrected to per-entry versioning): from the moment this
+  card lands, TC-042's validator must refuse any NEW terminal_cells.json entry whose OWN
+  schema_version field is 1 (or absent) -- only entries that already existed before this card are
+  grandfathered at their current per-entry version pending their own migration; schema_version 1 is
+  not a standing option for a brand-new terminal disposition going forward.
+depends_on:
+  - TC-042
+write_paths:
+  - data/terminal_cells.json
+satisfies:
+  - REQ-TERM-002
+source_refs:
+  - file: data/terminal_cells.json
+    anchor: "aspose-psd-foss"
+  - file: docs/DECISION_LOG.md
+    anchor: "PSD Java Lane R terminal under R24"
+inputs: []
+actions:
+  - "Add a PER-ENTRY schema_version field to data/terminal_cells.json's PSD Java entry specifically,
+     set to 2, once its required fields are filled -- the file-level field, if any, is not what
+     governs this (corrected, fourth pass: schema_version is per-entry, not file-level, so the
+     untouched GIS .NET entry is unaffected and correctly stays at its own current version). TC-042's
+     validator refuses any NEW entry whose own schema_version is 1 or absent from this point forward
+     (grandfathered only for pre-existing entries pending their own migration)."
+  - "Read the full original R36(a) investigation (not just the decision-log summary). Transcribe
+     external_cause, alternatives_attempted, evidence_ref, follow_up_owner only to the extent the
+     source record actually specifies them; mark any field the source does not actually specify as
+     NEEDS_FOLLOWUP with a one-line note, never invented or paraphrased beyond the source."
+  - "If any field is NEEDS_FOLLOWUP, file it as its own named backlog item (type: gap) and do not
+     report this migration as complete -- partial, disclosed, honest."
+checks:
+  - command: |-
+      python -m pytest tests/propose/test_portfolio_gate.py -q
+    expect: exit 0
+    timeout_seconds: 120
+    proves:
+      - REQ-TERM-002
+requires:
+  - python
+network: false
+negative_control:
+  mutate: |-
+    python -X utf8 -c "import pathlib,json; p = pathlib.Path('data/terminal_cells.json'); d = json.loads(p.read_text()); [e.pop('external_cause', None) for e in d.get('cells', d) if isinstance(e, dict)]; p.write_text(json.dumps(d, indent=2), encoding='utf-8')"
+  rationale: >
+    Removes a newly-required field from the migrated entry. Must fail TC-042's own validator test for
+    a schema_version-2 entry missing a required field, proving that test actually checks for the
+    field's presence on a real record, not just on a synthetic fixture.
+evidence:
+  - data/terminal_cells.json
+closeout:
+  - "This card is a data migration only. It does not re-investigate or change PSD Java's actual
+     terminal disposition -- A-8 is the card that re-checks the real upstream blocker."
+recovery: "Revert data/terminal_cells.json to schema_version 1; TC-042's validator logic still accepts
+  schema_version-1 records unchanged (by construction, per TC-042's own sequencing note), so no other
+  card is affected."

@@ -1,0 +1,128 @@
+id: TC-030a
+gate: GATE5_DELIVERY_PROGRAM
+track: lane-r-trust-proof-integration
+executor: supervisor
+purpose: >
+  SCOPE NOTE (ops/gatectl.py GLOBAL_DENY): executor is supervisor because every write_path below is
+  under data/** or .github/**, which a plain worker card may never touch, but which a supervisor-
+  executor card may (unlike ops/**/schemas/**, which remain denied to every card regardless of
+  executor, and which this card does not touch).
+
+  Integrate TC-030's machinery into the hosted workflows: (1) data/r46_proof_destination.json, a new
+  config file naming the allowed scratch-repo URLs for BOTH passes separately (corrected, IR-008/
+  §0b: "pass1" and "pass2" keys, two distinct repositories -- sharing one scratch destination would
+  let pass 1's own FRESH-mode seals make pass 2 silently skip real generation via present.py's
+  existing "already sealed" preflight, making the repeat measurement vacuous for exactly the cells it
+  exists to test) -- the scratch remote is never a free-text workflow input; the resolved remote for
+  the pass actually running is checked against that pass's own named entry before any git operation
+  runs, failing closed on a mismatch. (2) An optional --state-remote input, taking a pass identifier
+  (pass1/pass2) and resolving to the matching destination, on present.yml and
+  recertify.yml, defaulting to the canonical remote (https://github.com/${{ github.repository }}.git,
+  unchanged for every existing caller) so live behavior is unaffected when absent. (3) A proof-
+  specific segment folded into present.yml's single actions/cache key/restore-keys prefix (confirmed
+  this round: one cache, not two, covering the candidate directory and both lanes' LLM caches
+  together, keyed presenter-state-${slug}-${run_id} / restore-keys presenter-state-${slug}-)
+  whenever a proof run is in progress, so a FRESH-mode proof run can never restore a real canonical
+  candidate or cached provider response.
+
+  CORRECTED (second-pass review): this card does NOT also widen .github/CODEOWNERS to cover
+  data/r46_proof_destination.json/.github/workflows/** -- that is A-7 part 1's own action, listed
+  there once, not duplicated here. This card depends_on A-7 part 1 having already landed (prose
+  dependency; A-7 part 1 is a routine, non-card supervisor edit, so the real ordering is enforced by
+  dispatch sequence, not a `depends_on` id) so the new data/r46_proof_destination.json file is
+  CODEOWNERS-protected from the moment it starts existing, not after.
+
+  SWARM/FILE-OWNERSHIP NOTE: this card and TC-038 both write .github/workflows/present.yml (different
+  jobs/sections of the same file). They must not run concurrently -- see plan sec 16's lane table.
+depends_on:
+  - TC-030
+write_paths:
+  - data/r46_proof_destination.json
+  - .github/workflows/present.yml
+  - .github/workflows/recertify.yml
+satisfies:
+  - REQ-R46-004
+source_refs:
+  - file: src/repo_presenter/core/state/git_backend.py
+    anchor: "resolve_state_remote"
+  - file: .github/workflows/present.yml
+    anchor: "presenter-state-"
+inputs: []
+actions:
+  - "Write data/r46_proof_destination.json naming two allowed scratch-repo URLs, one per pass
+     (pass1/pass2 keys) -- never a single shared destination (IR-008: a shared destination lets
+     pass 1's FRESH-mode seals cause pass 2 to silently skip real generation)."
+  - "Add --state-remote (default: canonical, unchanged) to present.yml and recertify.yml's relevant
+     jobs, validated against data/r46_proof_destination.json before use when it differs from the
+     canonical default; fail the job closed on a mismatch, before any git operation."
+  - "Fold a CAMPAIGN-AND-PASS-SPECIFIC discriminator into present.yml's single cache key/restore-keys
+     prefix: key presenter-state-${slug}-${proof_id}-${proof_pass_id}-${run_id}, restore-keys
+     presenter-state-${slug}-${proof_id}-${proof_pass_id}- where proof_id/proof_pass_id are empty for
+     ordinary production runs. proof_id is the fixed manifest's own unique campaign identifier
+     (sec 6.2 -- e.g. the manifest's own commit SHA plus freeze date), proof_pass_id is 'pass1'/
+     'pass2'. CORRECTED TWICE now: a proof-mode-only discriminator is not sufficient (pass 1 and
+     pass 2 share identical frozen inputs, so a shared proof-mode key would let pass 2 restore pass
+     1's own cache via GitHub's Actions cache, orthogonal to which scratch git remote the state
+     backend points at); a pass-only discriminator is ALSO not sufficient (IR-021, fourth pass,
+     second external review) -- two different campaigns (e.g. the first proof pass and a later
+     repeat after a fresh batch of class fixes, per sec 6.1's own cadence) would otherwise share the
+     literal strings 'pass1'/'pass2' and could cross-restore each other's cache if the campaigns run
+     within GitHub's cache retention window. The campaign-specific proof_id closes that too."
+  - "Write tests/test_present.py additions proving the destination-validation step: a fixed,
+     hard-coded MISMATCHED_SCRATCH_REMOTE_FIXTURE constant (never derived from
+     data/r46_proof_destination.json) simulates a resolved --state-remote input that matches NEITHER
+     pass's real configured destination; the step must fail closed (specific refusal, zero git
+     operations attempted) -- the real allowlist file itself is never mutated by this test (IR-021:
+     the prior design's circular negative control is withdrawn, replaced by this input-mismatch
+     pattern, reused from the project's own real precedent, tests/propose/test_sandbox.py's
+     test_no_call_is_made_unless_the_variable_names_the_sandbox_exactly)."
+  - "Decide and record explicitly whether data/r46_proof_destination.json is added to
+     core.llm.budget.OPERATIONAL_DATA_FILES (confirmed real, budget.py:1117-1134's code_fingerprint
+     already excludes files in that set from the code-identity hash used elsewhere in this project).
+     Recommended: do NOT add it -- the allowed scratch destinations are themselves part of what a
+     frozen proof campaign must keep fixed, so a change to this file should change the code
+     fingerprint, not be invisible to it."
+checks:
+  - command: |-
+      python -m pytest tests/test_present.py tests/test_recertify_workflow.py -q
+    expect: exit 0
+    timeout_seconds: 180
+    proves:
+      - REQ-R46-004
+requires:
+  - python
+network: false
+negative_control:
+  mutate: |-
+    python -X utf8 -c "import pathlib; p = pathlib.Path('tests/test_present.py'); t = p.read_text(encoding='utf-8'); assert 'MISMATCHED_SCRATCH_REMOTE_FIXTURE' in t, 'the non-circular fixture value from this card is missing'; p.write_text(t.replace('MISMATCHED_SCRATCH_REMOTE_FIXTURE = ', 'MISMATCHED_SCRATCH_REMOTE_FIXTURE = str  # '), encoding='utf-8')"
+  rationale: >
+    CORRECTED (second external review, IR-021): the prior negative control mutated
+    data/r46_proof_destination.json itself and re-derived the "expected" value from that same
+    mutated file -- comparing a derived destination with itself, proving nothing (confirmed this
+    round against the project's own real precedent, tests/propose/test_sandbox.py's
+    test_no_call_is_made_unless_the_variable_names_the_sandbox_exactly: it never mutates
+    data/sandbox_write_target.json, only the simulated resolved CALLER INPUT, parametrized against
+    near-misses of the real value, asserting a behavioral consequence -- zero calls, a specific
+    refusal). This card's own test must follow the same pattern: data/r46_proof_destination.json is
+    never mutated by the test; a fixed, hard-coded MISMATCHED_SCRATCH_REMOTE_FIXTURE constant (a
+    near-miss of a real entry -- trailing slash, .git suffix difference, wrong org) stands in for a
+    resolved --state-remote input that does NOT match either pass's real configured destination, and
+    the test asserts the validation step fails closed (specific refusal, zero git operations
+    attempted) -- never derived by mutating the allowlist file. This negative control instead breaks
+    the test's own fixture to prove the test suite depends on it, since the actual validation-logic
+    negative control is the input-mismatch test itself, not a file mutation.
+evidence:
+  - data/r46_proof_destination.json
+  - .github/workflows/present.yml
+  - .github/workflows/recertify.yml
+closeout:
+  - "This card wires the mechanism; it does not dispatch the real hosted 39-cell pass and does not
+     itself create the two scratch destination repositories or install the App on them -- that is an
+     owner ACTION (authorized 2026-12-03, plan sec 13: create two empty repos, add both to the
+     existing App's installation, report both URLs), executed only after this card and TC-030 both
+     pass and the owner has reported those URLs."
+  - "Does not touch .github/CODEOWNERS -- confirm A-7 part 1 already landed the
+     data/r46_proof_destination.json entry before this card's data/r46_proof_destination.json write;
+     if A-7 part 1 has not landed yet, dispatch it first (it is a one-line routine edit, not a card)."
+recovery: "Revert the three write_paths; --state-remote defaults to the canonical remote so no other
+  job's behavior changes if this card is reverted."

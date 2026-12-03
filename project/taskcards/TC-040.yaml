@@ -1,0 +1,67 @@
+id: TC-040
+gate: GATE5_DELIVERY_PROGRAM
+track: governance-owner-signoff
+executor: supervisor
+purpose: >
+  SCOPE NOTE: executor is supervisor because every write_path is under .github/**/data/**, GLOBAL_DENY
+  to every worker card.
+
+  A-7 part 3, CONTINGENT on the owner's §13 decision to provision and personally keep a second GitHub
+  account that is never given to any agent session. This card is dispatched only after that
+  provisioning is confirmed done -- it does not itself create the account (an owner-only action this
+  plan cannot perform).
+
+  Once that account exists: add it as a repository collaborator and as the CODEOWNERS owner for the
+  paths A-7 part 1 already widened (replacing or standing alongside @babar-raza); set
+  required_pull_request_reviews.require_code_owner_reviews: true and enforce_admins: true on main's
+  branch protection, and apply the identical protection to the shared worker-branch ruleset (A-7 part
+  2). This relies on GitHub's own confirmed, structural, unconditional rule that an account can never
+  approve its own pull request -- not on any new mechanism -- so babar-raza (the account every agent
+  session pushes as) can never approve its own PR once require_code_owner_reviews is true and the
+  owner's second account is the named owner, and enforce_admins removes the only remaining bypass.
+depends_on: []
+write_paths:
+  - .github/CODEOWNERS
+  - data/governance_signoff_identity.json
+satisfies:
+  - REQ-SIGNOFF-001
+source_refs:
+  - file: docs/DECISION_LOG.md
+    anchor: "BL-894"
+inputs: []
+actions:
+  - "Confirm (owner-reported, recorded in data/governance_signoff_identity.json) that the second
+     account exists, is a repository collaborator, and its credentials have never been given to any
+     agent session."
+  - "Update .github/CODEOWNERS to name that account for the paths A-7 part 1 widened."
+  - "Set require_code_owner_reviews: true and enforce_admins: true on main's branch protection via the
+     GitHub API, and apply the same two settings to the shared worker-branch ruleset added in A-7
+     part 2."
+  - "Verify with a real, harmless test PR (touching only a CODEOWNERS-owned path with no real content
+     change) that babar-raza cannot self-approve it and that the second account's approval is what
+     allows the merge."
+checks:
+  - command: |-
+      python ops/checks/backlog_check.py
+    expect: exit 0
+    timeout_seconds: 60
+    proves:
+      - REQ-SIGNOFF-001
+requires:
+  - python
+network: false
+negative_control:
+  mutate: |-
+    python -X utf8 -c "import pathlib,json; p = pathlib.Path('data/governance_signoff_identity.json'); d = json.loads(p.read_text()); d['confirmed'] = False; p.write_text(json.dumps(d), encoding='utf-8')"
+  rationale: >
+    Flips the confirmed provisioning flag to False. The dispatch precondition for this card must then
+    refuse to proceed -- proving the card actually checks the precondition rather than assuming it.
+evidence:
+  - .github/CODEOWNERS
+  - data/governance_signoff_identity.json
+closeout:
+  - "Dispatched only after the owner confirms the second-identity provisioning in sec 13 branch (a).
+     If the owner instead chooses branch (b) (decline), this card is never dispatched and A-7 part 3
+     stays in its honestly-disclosed, unresolved state -- stated as such, not silently worked around."
+recovery: "Set require_code_owner_reviews and enforce_admins back to false; CODEOWNERS reverts to
+  naming only @babar-raza, matching today's (non-enforcing) state exactly."

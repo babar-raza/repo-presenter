@@ -1,0 +1,138 @@
+id: TC-030
+gate: GATE5_DELIVERY_PROGRAM
+track: lane-r-trust-proof
+executor: worker
+purpose: >
+  Build the isolated R46 frozen-code trust-proof machinery (plan sec 6): a fixed cohort/mode manifest
+  generator, a per-property scorer that scores the FRESH-mode subset independently (defeating the
+  aggregate-success counterexample), the one-time canonical-to-scratch pre-seeding logic (read-only
+  from canonical, write-only to scratch), and the pinned_revision parameter threaded through the two
+  real present.py call sites. This card builds and zero-call-tests the MACHINERY only; it does not
+  dispatch the real 39-cell hosted pass and does not create or touch data/r46_proof_destination.json
+  or any .github/** file -- those are TC-030a (executor: supervisor), confirmed by ops/gatectl.py's
+  GLOBAL_DENY to be a separate card by construction, not a choice.
+
+  Cohort/mode manifest: for all 39 active (repository, lane=R) cells, assign a fixed mode once,
+  identical for both passes. FRESH-mode selection, evidence-based, no numeric cap: every not-yet-
+  ACCEPTED cell (mandatory; currently Words Java R, PDF TypeScript R); every cell with a previously-
+  observed named failure class already in this project's backlog; at least one cell per distinct
+  platform in data/registry.json; a small number of cells with no history of difficulty, as positive
+  controls.
+
+  Per-property scorer: score universal/robust/reliable/repeatable/proven-on-hosted-runner
+  independently; FAIL if any one property's own evidence is missing or its own threshold unmet, even
+  if an aggregate number would look fine. "universal" requires BOTH >=85% of 39 overall AND the
+  FRESH-mode subset to independently clear its own 85% -- the specific, required defeat of the
+  stated counterexample.
+
+  Pre-seeding: given a list of REPLAYED-mode (repository, lane, revision) tuples and two remotes
+  (canonical, scratch), read each cell's current bundle/record from canonical (read-only) and write
+  it into the scratch remote's identically-named refs, once. This function never writes to the
+  remote it reads from, and the card's own tests must prove this with two separate fixture repos
+  (never the same directory playing both roles).
+
+  pinned_revision: core/git_safety/clone.py's pinned_read_only_clone always reads the upstream
+  repository's CURRENT default-branch head via ls-remote, with no parameter to fix it (confirmed,
+  clone.py:215-229). Add an optional pinned_revision: str | None parameter, defaulting to None
+  (current always-latest behavior, every existing caller unaffected); when set, clone/checkout that
+  exact revision instead of the live head. Thread it through the two real facts/generation call
+  sites confirmed this round: present.py:122 (facts_pipeline, the hosted execution path) and
+  present.py:533 (combined_pipeline, local/offline). Do NOT touch parity_gate.py:1711
+  (fetch_benchmark), which must keep reading the live head by design -- pinning it would silently
+  break benchmark comparison, not fix anything.
+depends_on: []
+write_paths:
+  - scripts/r46_proof_manifest.py
+  - scripts/r46_proof_score.py
+  - scripts/r46_proof_seed.py
+  - scripts/r46_proof_check_freeze.py
+  - src/repo_presenter/core/git_safety/clone.py
+  - src/repo_presenter/present.py
+  - tests/scripts/test_r46_proof_manifest.py
+  - tests/scripts/test_r46_proof_score.py
+  - tests/scripts/test_r46_proof_seed.py
+  - tests/core/git_safety/test_clone_pinned_revision.py
+  - tests/test_present_pinned_revision.py
+satisfies:
+  - REQ-R46-001
+  - REQ-R46-002
+  - REQ-R46-003
+source_refs:
+  - file: docs/RULINGS.md
+    anchor: "R46"
+  - file: src/repo_presenter/core/git_safety/clone.py
+    anchor: "pinned_read_only_clone"
+  - file: src/repo_presenter/present.py
+    anchor: "facts_pipeline"
+  - file: data/registry.json
+    anchor: "platform"
+inputs: []
+actions:
+  - "Write scripts/r46_proof_manifest.py: the evidence-based FRESH-selection rule above, producing a
+     fixed (repository, lane, mode, pinned_upstream_revision, code_sha, workflow_file_hashes) manifest
+     -- workflow_file_hashes records a hash of .github/workflows/present.yml and recertify.yml as
+     they exist at pass-1 dispatch time (corrected, third-pass review: a source-tree SHA pin alone
+     cannot freeze which workflow DEFINITION GitHub Actions resolves to run the job -- see plan sec
+     6.1 point 2); REPLAYED for every other cell; serialize once for both passes to read identically."
+  - "Write scripts/r46_proof_check_freeze.py: pass 2's own first step, before anything else -- checks
+     out main fresh, re-hashes the same two workflow files, and compares against the manifest's
+     recorded workflow_file_hashes; any mismatch exits INVALIDATED before any other step runs."
+  - "Write scripts/r46_proof_score.py: the five independent property scores and an overall pass/fail
+     that fails on ANY single unmet property, never an aggregate-only shortcut; score the FRESH-mode
+     subset's own coverage as its own gate."
+  - "Write scripts/r46_proof_seed.py: read-only-from-canonical, write-only-to-scratch pre-seeding for
+     every REPLAYED-mode cell, called once before pass 1."
+  - "Add pinned_revision: str | None = None to pinned_read_only_clone (clone.py); thread it through
+     present.py:122 and present.py:533 only; leave parity_gate.py:1711 untouched."
+  - "Write tests proving: FRESH-mode selection always includes every not-yet-ACCEPTED cell; the
+     scorer fails when the FRESH-mode subset's own coverage is below 85% even though the overall
+     aggregate clears 85% (the literal counterexample); the scorer fails when ANY one of the five
+     properties lacks evidence, independent of the other four; pinned_revision set to a fixed
+     historical SHA actually checks out that SHA rather than the live head (a local fixture repo with
+     two distinguishable commits, not a live network clone); r46_proof_seed.py, given two separate
+     local fixture repos (canonical, scratch), copies a fixture cell's bundle into scratch and never
+     writes to canonical -- asserted by checking canonical's own ref state is byte-identical before
+     and after the call."
+checks:
+  - command: |-
+      python -m pytest tests/scripts/test_r46_proof_manifest.py tests/scripts/test_r46_proof_score.py tests/scripts/test_r46_proof_seed.py tests/core/git_safety/test_clone_pinned_revision.py tests/test_present_pinned_revision.py -q
+    expect: exit 0
+    timeout_seconds: 300
+    proves:
+      - REQ-R46-001
+      - REQ-R46-002
+      - REQ-R46-003
+requires:
+  - python
+  - git
+network: false
+negative_control:
+  mutate: |-
+    python -X utf8 -c "import pathlib; p = pathlib.Path('scripts/r46_proof_score.py'); t = p.read_text(encoding='utf-8'); p.write_text(t.replace('all(', 'any('), encoding='utf-8')"
+  rationale: >
+    Forces the per-property scorer from AND-logic to OR-logic. Must break the counterexample test --
+    a scorer treating "one property passed" as sufficient would wrongly accept the plan's own stated
+    bad case. If the worker's implementation expresses this combinator differently, the negative
+    control is updated in the same commit to target whatever construct is actually used, per
+    ops/SUPERVISOR.md's falsifier rule.
+evidence:
+  - scripts/r46_proof_manifest.py
+  - scripts/r46_proof_score.py
+  - scripts/r46_proof_seed.py
+  - src/repo_presenter/core/git_safety/clone.py
+  - src/repo_presenter/present.py
+  - tests/scripts/test_r46_proof_manifest.py
+  - tests/scripts/test_r46_proof_score.py
+  - tests/scripts/test_r46_proof_seed.py
+  - tests/core/git_safety/test_clone_pinned_revision.py
+  - tests/test_present_pinned_revision.py
+closeout:
+  - "This card builds and zero-call-tests the proof machinery only. It does not dispatch the real
+     hosted 39-cell pass, does not create data/r46_proof_destination.json, and does not touch any
+     .github/** file -- those are TC-030a, which correctly depends_on this card (TC-030a's own checks
+     read this card's committed functions by import, so TC-030a must land after TC-030; see TC-030a's
+     own depends_on field, which is authoritative over this sentence in any earlier draft)."
+  - "Do not mark A-10/HP-006/R46 as satisfied by this card's passing tests alone -- the real, hosted,
+     isolated proof pass is the actual evidence R46 requires."
+recovery: "Revert the five new scripts/test files and the pinned_revision parameter in clone.py and
+  present.py; pinned_revision defaults to None so every other caller is unaffected if reverted."

@@ -1,0 +1,135 @@
+id: TC-042
+gate: GATE5_DELIVERY_PROGRAM
+track: terminal-state-consistency
+executor: worker
+purpose: >
+  Unify the terminal-cell predicate and strengthen its evidence-content requirement (IR-002/IR-003,
+  independently re-verified this round with a live, present-day data instance, not hypothetical).
+
+  CORRECTED (third-pass adversarial review): an earlier version of this card declared executor:
+  worker while listing data/terminal_cells.json in write_paths -- data/** is GLOBAL_DENY to every
+  worker card without exception (ops/gatectl.py:63-78), so that card would have been rejected
+  outright by ops/gatecli.py doctor, the exact check this plan's own §8 preamble says every card was
+  verified against. Split, following this project's own TC-013(worker)->TC-007/TC-011(supervisor)
+  precedent: THIS card is the worker half -- the scripts/src/ logic fix and its real tests only. The
+  data/terminal_cells.json schema migration is TC-042a (executor: supervisor, depends_on: [TC-042]).
+
+  Also corrected: the test file paths below were invented filenames that do not exist. The REAL
+  existing files are tests/test_scheduled_cohort_selection.py and tests/propose/test_portfolio_gate.py
+  (confirmed by directory search). tests/test_scheduled_cohort_selection.py already contains
+  test_an_unreadable_upstream_keeps_the_terminal_and_an_overdue_recheck_is_reported -- a test that
+  currently asserts the EXACT buggy behavior this card fixes. The worker must update that existing
+  test to assert the corrected behavior (an unreadable/overdue terminal cell becomes actionable, not
+  silently kept terminal), not leave it standing alongside a new, contradictory test.
+
+  CORRECTED (second external review, IR-020) -- "actionable" means a BOUNDED recheck, never
+  unbounded generation attempts: a stale/unreadable terminal cell that this card makes schedulable
+  again goes through select_scheduled_cohort.py's EXISTING capping/held-on-known-failure logic
+  (already described elsewhere in this plan -- max_failures, the class-scoped retry cap) exactly
+  like any other non-terminal cell; this card does not add a separate, uncapped re-check loop. A
+  cell that keeps coming back unreadable/stale after its bounded retry budget is exhausted is
+  reported as a real, named blocker (not silently re-skipped forever and not retried forever either).
+
+  Also confirmed: NOT_APPLICABLE and BLOCKED_EXTERNAL remain distinct outcome constants throughout
+  (portfolio_gate.py's own code already keeps them separate) -- this card's fix does not conflate
+  them; an R20 NOT_APPLICABLE cell and an R24 BLOCKED_EXTERNAL cell have different evidence
+  requirements (TC-042a) and different re-check semantics, preserved as-is.
+
+  Confirmed by direct code trace: scripts/select_scheduled_cohort.py's skip predicate (around line
+  317) treats an overdue recheck_by or an unreadable upstream head as STILL terminal (skips
+  scheduling the cell for corrective work, only annotating "OVERDUE" in the reason string -- never
+  excluding the skip). src/repo_presenter/propose/portfolio_gate.py's recorded_terminal (the actual
+  publication-gate predicate) treats the identical conditions as NOT terminal (blocks publication,
+  R15). These are two different functions computing two different answers to the same question.
+  Live instance, confirmed present-day: aspose-psd-foss/Aspose.PSD-FOSS-for-Java Lane R's real
+  terminal_cells.json entry has recheck_by 2026-11-20, now 12+ days overdue -- the scheduler will
+  never select it for a re-check run, and the publication gate will never count it terminal. A
+  self-inflicted deadlock, not a hypothetical one.
+
+  Fix: select_scheduled_cohort.py's terminal-skip logic calls portfolio_gate.recorded_terminal
+  directly (import and reuse; this is the ALREADY-CORRECT predicate, used nowhere near the scheduler
+  today) instead of its own separate, more permissive inline check. A cell recorded_terminal
+  returns None (not terminal) for -- stale recheck, unreadable head, malformed pin -- must become
+  REAL, SELECTABLE, ACTIONABLE work for the scheduler (re-verify the R24 check, or re-attempt
+  generation if the external blocker may have lifted), not silently excluded by a separate,
+  looser rule.
+
+  Second fix, same validation surface, logic only (the data-file schema itself is TC-042a): extend
+  portfolio_gate.py's _validate_terminal_cells/recorded_terminal to require the substantive R24/R36
+  evidence contract, not just date/revision mechanics. Confirmed by grep: neither function today
+  inspects the "evidence" field's content, whether an actual external cause was identified, whether
+  R36(a) alternatives were genuinely attempted, who holds follow-up responsibility, or what the
+  recheck procedure actually is -- only date formatting/freshness and revision-pin matching. Add the
+  validator logic for required sub-fields (external_cause, alternatives_attempted, evidence_ref,
+  follow_up_owner); TC-042a then migrates the actual data file to satisfy it.
+depends_on: []
+write_paths:
+  - scripts/select_scheduled_cohort.py
+  - src/repo_presenter/propose/portfolio_gate.py
+  - tests/test_scheduled_cohort_selection.py
+  - tests/propose/test_portfolio_gate.py
+satisfies:
+  - REQ-TERM-001
+source_refs:
+  - file: scripts/select_scheduled_cohort.py
+    anchor: "_terminal_for"
+  - file: src/repo_presenter/propose/portfolio_gate.py
+    anchor: "recorded_terminal"
+  - file: tests/test_scheduled_cohort_selection.py
+    anchor: "test_an_unreadable_upstream_keeps_the_terminal_and_an_overdue_recheck_is_reported"
+inputs: []
+actions:
+  - "Replace select_scheduled_cohort.py's own inline terminal-skip predicate with a direct call to
+     portfolio_gate.recorded_terminal, reusing the one correct function rather than maintaining two."
+  - "Update test_an_unreadable_upstream_keeps_the_terminal_and_an_overdue_recheck_is_reported (and any
+     sibling test asserting the same old behavior) in tests/test_scheduled_cohort_selection.py to
+     assert the corrected behavior, rather than leaving it standing unchanged."
+  - "Extend portfolio_gate.py's validator logic with required evidence-contract sub-fields
+     (external_cause, alternatives_attempted, evidence_ref, follow_up_owner).
+
+     CORRECTED (fourth-pass adversarial review) -- data/terminal_cells.json's existing
+     schema_version field is FILE-level today (confirmed: exactly one such field, covering both the
+     PSD Java and GIS .NET entries), but TC-042a's own migration only touches the PSD Java entry.
+     Bumping the file-level field to 2 would nominally mark the untouched GIS .NET entry as
+     'schema_version 2' too, without it ever gaining the new required fields -- an ambiguity neither
+     card resolved. Fix: add a PER-ENTRY schema_version field (default 1 when absent, for every
+     pre-existing entry); the new required-fields check applies only to an entry whose OWN
+     schema_version is 2, never inferred from the file-level field. This makes migration genuinely
+     per-entry: TC-042a bumps only the PSD Java entry's own schema_version to 2 once its fields are
+     filled; the GIS .NET entry stays correctly at schema_version 1 (NOT_APPLICABLE's own evidence
+     contract may differ from BLOCKED_EXTERNAL's and does not need to be invented here) until its own
+     migration, if any, is scoped separately."
+  - "Write/update tests in tests/propose/test_portfolio_gate.py proving: a stale/unreadable terminal
+     cell is no longer treated as terminal by recorded_terminal (already true today, confirmed --
+     add a test asserting the SCHEDULER now agrees via the reused function); a schema_version-2
+     terminal entry missing a required evidence sub-field fails validation; a schema_version-1 (today's
+     shape) entry still validates unchanged, so TC-042a has a real migration window."
+checks:
+  - command: |-
+      python -m pytest tests/test_scheduled_cohort_selection.py tests/propose/test_portfolio_gate.py -q
+    expect: exit 0
+    timeout_seconds: 180
+    proves:
+      - REQ-TERM-001
+requires:
+  - python
+network: false
+negative_control:
+  mutate: |-
+    python -X utf8 -c "import pathlib; p = pathlib.Path('scripts/select_scheduled_cohort.py'); t = p.read_text(encoding='utf-8'); assert 'recorded_terminal' in t, 'fix not present yet'; p.write_text(t.replace('recorded_terminal', 'recorded_terminal_DISABLED'), encoding='utf-8')"
+  rationale: >
+    Breaks the reuse this card's fix depends on. Must fail the updated test proving the scheduler no
+    longer silently skips a stale/unreadable terminal cell, confirming that test actually exercises
+    the unified predicate rather than passing regardless. The assert makes a premature/no-op run fail
+    loudly instead of silently passing.
+evidence:
+  - scripts/select_scheduled_cohort.py
+  - src/repo_presenter/propose/portfolio_gate.py
+  - tests/test_scheduled_cohort_selection.py
+  - tests/propose/test_portfolio_gate.py
+closeout:
+  - "This card unifies the predicate and the validator LOGIC only. It does not touch
+     data/terminal_cells.json itself (TC-042a's job) and does not re-check PSD Java's real external
+     blocker against upstream (A-8's job, now unblocked by this card rather than permanently stuck)."
+recovery: "Revert the four write_paths; the scheduler and publication gate return to their current,
+  now-documented inconsistent state."

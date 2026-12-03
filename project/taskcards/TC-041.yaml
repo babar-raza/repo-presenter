@@ -1,0 +1,122 @@
+id: TC-041
+gate: GATE5_DELIVERY_PROGRAM
+track: lane-l-no-action-integrity
+executor: worker
+purpose: >
+  Fix a confirmed correctness defect in Lane L's NO_ACTION_JUSTIFIED classification (IR-001,
+  independently re-verified this round, not accepted on the external review's word alone).
+
+  classify_outcome (src/repo_presenter/lane_l_trigger.py:250-277) has three branches. The second
+  branch (not triggered, has_findings=True) correctly requires probes_clean is True before returning
+  NO_ACTION_JUSTIFIED. The FIRST branch (not triggered, not has_findings) returns
+  NO_ACTION_JUSTIFIED unconditionally, never checking probes_clean at all -- even though the
+  function's own docstring calls a clean probe pass "mandatory before any NO_ACTION_JUSTIFIED seal...
+  never silence."
+
+  Confirmed reachable in the real call path: lane_l_run.py's real caller computes has_findings from
+  only (result.edits, findings, residuals, unrepaired_defects(result)) -- NOT from
+  (deterministic, idempotent) -- while probes_clean additionally requires deterministic AND
+  idempotent. So a run that is not deterministic or not idempotent, but happens to produce no
+  findings/residuals/unrepaired defects, has_findings=False and probes_clean=False, yet still hits
+  the first branch and returns NO_ACTION_JUSTIFIED. lane_l_gate.py's decide() then unconditionally
+  prints "the live README carries no finding and every probe is clean" for every NO_ACTION_JUSTIFIED
+  outcome, regardless of which branch produced it -- so this reporting text can be false.
+
+  CORRECTED (second external review, IR-019): an earlier draft of this card offered a second,
+  "documentation-only" option -- if the first branch's missing probes_clean check turned out to be
+  "intentional," fix the docstring/reporting text instead of the code. That option is WITHDRAWN,
+  not offered as a legitimate choice. The second review's own required remediation is unconditional:
+  "Probes false/unknown/incomplete must not qualify, irrespective of trigger... no-trigger+finding
+  must not be converted to justified no-action merely because one probe is clean" -- there is no
+  reading of R16/R21 under which a README whose probes were never actually confirmed clean may be
+  reported "every probe is clean." The fix is the code fix, unconditionally: require probes_clean is
+  True in BOTH not-triggered branches, removing the asymmetry.
+
+  Explicit truth table (required, not left to the worker's own judgment of which cases matter):
+
+  | trigger | has_findings | probes_clean | readme_exists | outcome (corrected) |
+  |---|---|---|---|---|
+  | False | False | True | True | NO_ACTION_JUSTIFIED |
+  | False | False | False | True | EDIT_CANDIDATE (was wrongly NO_ACTION_JUSTIFIED) |
+  | False | False | None (unknown) | True | EDIT_CANDIDATE (unknown is never treated as clean) |
+  | False | True | True | True | NO_ACTION_JUSTIFIED (already correct) |
+  | False | True | False or None | True | EDIT_CANDIDATE (already correct) |
+  | True | (any) | (any) | True | EDIT_CANDIDATE (already correct -- a real trigger always earns an attempt) |
+  | (any) | (any) | (any) | False | NOT_APPLICABLE (already correct) |
+  | stale baseline / unreadable determinism-idempotency signal | -- | treated as False, never as True | -- | fails closed to EDIT_CANDIDATE, per the function's own existing "everything unknown fails closed to triggered" rule, applied consistently to probes_clean too |
+
+  Downstream and historical reconciliation, required, not optional: confirm
+  scripts/select_scheduled_cohort.py, ops/checks/portfolio_delivery_count.py, the R15 portfolio gate,
+  and the proof-rerun path (lane_l_run.py's replay/proof_rerun logic) all agree with the corrected
+  outcome. Re-run classify_outcome's corrected logic (zero-call, from stored seal data -- no new
+  provider calls) against every CURRENTLY-recorded NO_ACTION_JUSTIFIED Lane L seal in the portfolio;
+  any seal whose real probes_clean was actually False/None under the corrected rule is reclassified
+  (its README bytes and R10 seal history are untouched -- only the NO_ACTION_JUSTIFIED/no-op
+  disposition is corrected) and added to the backlog as a named follow-up item citing this card's
+  commit, not left as a silent, unlisted residual.
+depends_on: []
+write_paths:
+  - src/repo_presenter/lane_l_trigger.py
+  - src/repo_presenter/lane_l_gate.py
+  - tests/test_lane_l_trigger.py
+  - tests/test_lane_l_gate_wp4.py
+satisfies:
+  - REQ-LLTRIG-001
+source_refs:
+  - file: src/repo_presenter/lane_l_trigger.py
+    anchor: "classify_outcome"
+  - file: src/repo_presenter/lane_l_gate.py
+    anchor: "every probe is clean"
+  - file: src/repo_presenter/lane_l_run.py
+    anchor: "probes_clean"
+inputs: []
+actions:
+  - "Fix classify_outcome's first branch to require probes_clean is True, matching the second
+     branch's already-correct rule and the function's own docstring. No documentation-only
+     alternative (IR-019: withdrawn as a legitimate option)."
+  - "Confirm no currently-NO_ACTION_JUSTIFIED cell whose real probes_clean was already True
+     regresses -- the fix must be behavior-neutral for every cell that was already being classified
+     correctly."
+  - "Write regression tests covering every row of this card's own truth table, especially:
+     has_findings=False, probes_clean=False (not deterministic or not idempotent, no findings);
+     has_findings=False, probes_clean=None (unknown treated as not-clean, never as clean); the
+     unreadable/stale-signal fail-closed row."
+  - "Zero-call re-run the corrected classify_outcome against every currently-recorded
+     NO_ACTION_JUSTIFIED Lane L seal in the portfolio; file any reclassified cell as a named backlog
+     follow-up citing this card's commit."
+  - "Confirm the scheduler/counter/R15 gate and the proof-rerun path agree with the corrected outcome
+     for any affected cell."
+checks:
+  - command: |-
+      python -m pytest tests/test_lane_l_trigger.py tests/test_lane_l_gate_wp4.py -q
+    expect: exit 0
+    timeout_seconds: 180
+    proves:
+      - REQ-LLTRIG-001
+requires:
+  - python
+network: false
+negative_control:
+  mutate: |-
+    python -X utf8 -c "import pathlib, re; p = pathlib.Path('src/repo_presenter/lane_l_trigger.py'); t = p.read_text(encoding='utf-8'); bs = chr(92); ws = bs + 's*'; nl = bs + 'n'; grp1 = bs + '1'; pattern = '(def classify_outcome.*?not has_findings:' + ws + nl + ws + 'return) OUTCOME_NO_ACTION_JUSTIFIED'; repl = grp1 + ' OUTCOME_EDIT_CANDIDATE'; t2 = re.sub(pattern, repl, t, count=1, flags=re.S); assert t2 != t, 'pattern did not match -- update to the real fix location'; p.write_text(t2, encoding='utf-8')"
+  rationale: >
+    CORRECTED (second-pass adversarial review): the prior version inserted a bare Python comment,
+    which has zero runtime effect and can never break any test -- a real but inert negative control.
+    This version swaps the first branch's actual return VALUE (a semantic break, per
+    ops/SUPERVISOR.md's falsifier rule: prefer rebinding the guard/value over a textual change), and
+    the script asserts the substitution actually matched before writing, so a silent no-op is itself
+    an error rather than a false pass. If the worker's fix changes this branch's structure enough
+    that the regex no longer matches, the assertion fails loudly, and the negative control is updated
+    in the same commit to target wherever the real fix landed.
+evidence:
+  - src/repo_presenter/lane_l_trigger.py
+  - src/repo_presenter/lane_l_gate.py
+  - tests/test_lane_l_trigger.py
+  - tests/test_lane_l_gate_wp4.py
+closeout:
+  - "This card fixes the classifier/reporting defect only. It does not reopen B-5 (the wiring
+     question, already confirmed closed) and does not by itself re-verify every historical
+     NO_ACTION_JUSTIFIED cell retroactively -- that retroactive check, if the code-fix path is taken,
+     is a follow-up backlog item citing this card's commit, not claimed as done here."
+recovery: "Revert the fix; Lane L's classification behavior returns to its current, now-documented
+  gap, unchanged."

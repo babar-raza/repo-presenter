@@ -1,0 +1,58 @@
+id: TC-031a
+gate: GATE5_DELIVERY_PROGRAM
+track: effects-github-issues-integration
+executor: supervisor
+purpose: >
+  SCOPE NOTE: executor is supervisor because the write_path is .github/workflows/issues.yml,
+  GLOBAL_DENY to every worker card.
+
+  Add a third matrix leg to issues.yml's reproduce/maintain jobs for the sandbox target
+  (babar-raza/repo-presenter, data/sandbox_write_target.json), mint:true, scoped to the sandbox's own
+  authorization (REPO_PRESENTER_ISSUES_WRITE_AUTHORIZED), kept structurally separate from the real
+  R39-pilot legs' App-write token scope.
+depends_on:
+  - TC-031
+write_paths:
+  - .github/workflows/issues.yml
+satisfies:
+  - REQ-ISSUELC-003
+source_refs:
+  - file: data/sandbox_write_target.json
+    anchor: "repository"
+  - file: .github/workflows/issues.yml
+    anchor: "matrix"
+inputs: []
+actions:
+  - "Add one matrix entry (owner/name split from data/sandbox_write_target.json's repository field,
+     mint: true) to both the reproduce and maintain jobs' matrix.include lists in issues.yml,
+     mirroring the existing two legs' structure exactly."
+checks:
+  - command: |-
+      python -m pytest tests/issues/test_sandbox_matrix_wiring.py tests/issues/test_issues_workflow.py -q
+    expect: exit 0
+    timeout_seconds: 180
+    proves:
+      - REQ-ISSUELC-003
+requires:
+  - python
+network: true  # ops/cardlint.py's text heuristic flags tests/issues/test_issues_workflow.py for the
+  # literal substring "git clone" -- confirmed a false positive: that string is asserted AGAINST the
+  # parsed issues.yml workflow's own `run:` step text (the real hosted job legitimately clones), the
+  # test itself performs zero network I/O. Declared true per the heuristic's own documented remedy
+  # ("declare network: true, or read a pinned fixture") rather than suppressing or rewriting a
+  # pre-existing, unmodified shared test file.
+negative_control:
+  mutate: |-
+    python -X utf8 -c "import pathlib; p = pathlib.Path('.github/workflows/issues.yml'); t = p.read_text(encoding='utf-8'); p.write_text(t.replace('babar-raza', 'babar-raza-WRONG', 1), encoding='utf-8')"
+  rationale: >
+    Mutates the new leg's owner literal away from the configured value. Must break TC-031's static
+    literal-equality test, proving it actually reads the live workflow file rather than a cached
+    assumption.
+evidence:
+  - .github/workflows/issues.yml
+closeout:
+  - "This card adds the wiring only. The real hosted create-comment-close-reopen proof cycle against
+     one clearly-labeled proof issue is a separate execution step, run only after this card's checks
+     pass."
+recovery: "Revert the new matrix entries; the two existing R39-pilot legs are unaffected, since this
+  card only adds a third."

@@ -39,6 +39,10 @@
 # separate work items; standing output invariants (R9, R10, R14/R6, R18, R25/R31) are BL-049..BL-053.
 # ---------------------------------------------------------------------------------------------------------------
 schema_version: 1
+# Spot-audit forcing function (plan sec 3.4): the owner's own periodic spot-check is the final backstop a
+# mechanical check cannot substitute for. Seeded 2026-12-03 by the Phase-0 backlog_check.py extension landing;
+# bump this whenever the owner performs a spot-check, regardless of its outcome.
+last_spot_audit_at: "2026-12-03"
 items:
   - id: BL-001
     title: "Reconstruct and reconcile every requirement into this backlog (goals, rulings R1-R40, plans, decision log, taskcards, owner feedback)"

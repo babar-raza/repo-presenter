@@ -1,0 +1,70 @@
+id: TC-044
+gate: GATE5_DELIVERY_PROGRAM
+track: php-extractor
+executor: worker
+purpose: >
+  Build B-12's PHP platform extractor (R29: "A PHP extractor is needed... the one sanctioned exception to the
+  R27 freeze: add a PHP platform plugin in the existing plugin pattern, nothing broader"). Confirmed this round:
+  src/repo_presenter/extractors/platforms/registry.py's known_ecosystems()/plugin_for() is a pure auto-discovery
+  registry -- "adding an ecosystem is adding its file: this module never lists plugins and never grows a
+  registration line" (its own docstring, confirmed verbatim). No php.py or any PHP-named file exists anywhere
+  under extractors/platforms/ (confirmed, directory listing: cpp/go/java/net/nodejs/python/rust/typescript only).
+
+  This card builds and zero-call-tests the PLUGIN MODULE only. It does not touch data/registry.json (TC-044a,
+  executor: supervisor, GLOBAL_DENY on data/**) and does not dispatch the real hosted activation.
+depends_on: []
+write_paths:
+  - src/repo_presenter/extractors/platforms/php.py
+  - src/repo_presenter/extractors/platforms/php_examples.py
+  - src/repo_presenter/extractors/platforms/php_format_declarations.py
+  - tests/extractors/platforms/test_php.py
+satisfies:
+  - REQ-PHP-001
+source_refs:
+  - file: docs/RULINGS.md
+    anchor: "R29"
+  - file: src/repo_presenter/extractors/platforms/registry.py
+    anchor: "known_ecosystems"
+  - file: src/repo_presenter/extractors/platforms/java.py
+    anchor: "PLUGIN"
+  - file: data/registry.json
+    anchor: "aspose-cells-foss/Aspose.Cells-FOSS-for-PHP"
+inputs: []
+actions:
+  - "Write src/repo_presenter/extractors/platforms/php.py exposing a module-level PLUGIN implementing the
+     existing PlatformPlugin protocol (detect_manifest, manifest_facts, surface_facts, registry_facts,
+     verify_examples, format_claims, format_declarations), following java.py/net.py's exact shape (684/675
+     lines, confirmed) -- composer.json as the manifest (PHP's standard package manifest), PHP namespace/class
+     declarations as the public-symbol surface."
+  - "Write php_examples.py/php_format_declarations.py as companions, mirroring java_examples.py/
+     java_format_declarations.py's own internal split."
+  - "Write tests proving: detect_manifest finds composer.json in a fixture PHP package; surface_facts extracts
+     real public class/namespace declarations from fixture PHP source; the module is auto-discovered by
+     known_ecosystems() once it exists (no registration-line change needed anywhere else, proven by asserting
+     'php' appears in known_ecosystems()'s own return value after import)."
+checks:
+  - command: |-
+      python -m pytest tests/extractors/platforms/test_php.py -q
+    expect: exit 0
+    timeout_seconds: 180
+    proves:
+      - REQ-PHP-001
+requires:
+  - python
+network: false
+negative_control:
+  mutate: |-
+    python -X utf8 -c "import pathlib; p = pathlib.Path('src/repo_presenter/extractors/platforms/php.py'); t = p.read_text(encoding='utf-8'); assert 'PLUGIN' in t, 'fix not present yet'; p.write_text(t.replace('PLUGIN', 'PLUGIN_DISABLED'), encoding='utf-8')"
+  rationale: >
+    Renames the module-level attribute the auto-discovery registry looks for. Must fail the "php is
+    auto-discovered" test, proving that test actually exercises known_ecosystems()/plugin_for() rather than
+    importing the module directly.
+evidence:
+  - src/repo_presenter/extractors/platforms/php.py
+  - src/repo_presenter/extractors/platforms/php_examples.py
+  - src/repo_presenter/extractors/platforms/php_format_declarations.py
+  - tests/extractors/platforms/test_php.py
+closeout:
+  - "This card builds and zero-call-tests the plugin only. It does not flip data/registry.json's active flag
+     (TC-044a) and does not widen the active portfolio -- that dispatch is owner-gated (sec 13)."
+recovery: "Revert the four write_paths; known_ecosystems() returns to its current eight-platform set, unchanged."

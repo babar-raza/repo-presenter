@@ -1,0 +1,82 @@
+id: TC-033
+gate: GATE5_DELIVERY_PROGRAM
+track: lane-r-repair-words-java
+executor: worker
+purpose: >
+  Root-cause and fix Words Java Lane R's still-failing duplicate_paragraph finding (A-4). BL-896's
+  merged fix (must_correct._withhold_flagged's first_copy map, commit eb265a57) did not resolve the
+  defect on its own same-hour hosted re-run (45987700340, still FAILED_INTERNAL) -- this cell has
+  never once reached ACCEPTED across its recorded history.
+
+  R28-specific first step, binding: Words Java is a machine port of Words .NET, not standard native
+  Java (owner ruling R28: "port-aware facts and examples; API naming follows the port"). Before
+  assuming this is a pure degrade-logic bug, check whether the recurring duplicate is itself a
+  port-awareness gap -- e.g. a Java-ism (a generated overload, a boxed-type variant, an
+  auto-translated example) that the existing first_copy keying does not recognize as the same
+  logical unit as its .NET-ported twin. If the root cause IS a port-awareness gap, the fix belongs in
+  the Java-port-aware facts/example path, not in must_correct.py.
+
+  If the root cause is confirmed to be purely in the degrade/withhold mechanism after the R28 check,
+  fix there -- but do not touch the request-keying rework that is B-2's own, broader, routine-tier
+  change (not a formal card; see plan sec 11) to the same two files, to avoid a shared-file
+  collision. B-2's own backlog item must depend_on this card's completion.
+
+  Closure is a hosted re-run reaching ACCEPTED, or an authorized terminal disposition (R24) with
+  evidence. A correctly-diagnosed root cause is real investigation progress; it is never itself
+  closure and must not be reported as such. A second failed attempt after this card's fix triggers
+  the stagnation rule (a root_cause: evidence line required before any third attempt, per the Phase-0
+  S-2 extension) rather than permitting an indefinite sequence of "correctly diagnosed, still not
+  fixed" milestones.
+depends_on: []
+write_paths:
+  - src/repo_presenter/readme/validation/must_correct.py
+  - src/repo_presenter/extractors/platforms/java.py
+  - tests/readme/validation/test_must_correct_words_java.py
+satisfies:
+  - REQ-WJ-001
+source_refs:
+  - file: docs/DECISION_LOG.md
+    anchor: "eb265a57"
+  - file: docs/RULINGS.md
+    anchor: "R28"
+inputs: []
+actions:
+  - "Reproduce the exact duplicate_paragraph finding locally (zero-call, from the stored failing
+     seal's own facts/README), confirming the specific unit pair must_correct's first_copy map fails
+     to recognize as duplicates."
+  - "If the pair differs only by a Java-port-specific rendering of the same .NET-ported fact (a
+     signature variant, a translated example), fix the extraction/rendering path that produces the
+     port-specific variant so the two units are recognized as the same logical content before
+     must_correct ever sees them; if the pair is unrelated to porting, fix must_correct's own keying
+     for this specific shape, without touching the broader request-keying rework B-2 scopes
+     separately."
+  - "Write a regression test from the real failing shape (not a synthetic placeholder) proving the
+     fix; confirm no other sealed Words Java unit regresses."
+checks:
+  - command: |-
+      python -m pytest tests/readme/validation/test_must_correct_words_java.py -q
+    expect: exit 0
+    timeout_seconds: 180
+    proves:
+      - REQ-WJ-001
+requires:
+  - python
+network: false
+negative_control:
+  mutate: |-
+    python -X utf8 -c "import pathlib; p = pathlib.Path('src/repo_presenter/readme/validation/must_correct.py'); t = p.read_text(encoding='utf-8'); p.write_text(t.replace('first_copy', 'first_copy_BROKEN'), encoding='utf-8')"
+  rationale: >
+    Breaks the specific keying mechanism the fix relies on. Must fail the new regression test. If
+    the worker's fix lives in a different function/file (e.g. the port-aware extraction path
+    instead), the negative control is updated in the same commit to target wherever the real fix
+    landed.
+evidence:
+  - src/repo_presenter/readme/validation/must_correct.py
+  - src/repo_presenter/extractors/platforms/java.py
+  - tests/readme/validation/test_must_correct_words_java.py
+closeout:
+  - "This card's passing tests are zero-call local evidence only. Closure of A-4/GAP-A4 requires a
+     real hosted re-run reaching ACCEPTED, or an authorized R24 terminal disposition -- neither is
+     claimed by this card alone."
+recovery: "Revert the fix; Words Java Lane R remains in its current, already-documented failing
+  state, unchanged by this card's revert."
