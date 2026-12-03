@@ -134,6 +134,26 @@ def test_untriggered_clean_is_no_action_justified_only_with_clean_probes() -> No
     assert decide(_trigger([]), has_findings=True, probes_clean=None).outcome == OUTCOME_HELD_NO_TRIGGER
 
 
+def test_untriggered_no_findings_but_probes_not_clean_is_held_not_justified() -> None:
+    """TC-041: the classifier's first branch (no trigger, no findings) must require
+    ``probes_clean is True`` exactly like the second branch -- a run that is not deterministic or
+    not idempotent (so ``probes_clean=False``) but happens to have no findings/residuals/
+    unrepaired defects must not be reported as "every probe is clean"; it must spend a real
+    attempt (``OUTCOME_HELD_NO_TRIGGER`` here, since there is no R5(a) trigger either)."""
+    held = decide(_trigger([]), has_findings=False, probes_clean=False)
+    assert held.outcome == OUTCOME_HELD_NO_TRIGGER and not held.spends_provider_call
+    assert "every probe is clean" not in held.reason
+
+
+def test_untriggered_no_findings_but_probes_clean_unknown_is_held_not_justified() -> None:
+    """TC-041 truth table: has_findings=False, probes_clean=None (unknown, e.g. an unreadable or
+    stale determinism/idempotency signal) must fail closed -- unknown is never treated as clean,
+    and the gate's "every probe is clean" reporting text must never be printed for this cell."""
+    held = decide(_trigger([]), has_findings=False, probes_clean=None)
+    assert held.outcome == OUTCOME_HELD_NO_TRIGGER and not held.spends_provider_call
+    assert "every probe is clean" not in held.reason
+
+
 def test_triggered_and_unknown_paths_spend_the_call() -> None:
     assert decide(_trigger(["src/a.py"]), has_findings=False, probes_clean=True).spends_provider_call
     assert decide(_trigger(None), has_findings=False, probes_clean=True).spends_provider_call

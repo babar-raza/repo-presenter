@@ -267,7 +267,12 @@ def classify_outcome(
     if not readme_exists:
         return OUTCOME_NOT_APPLICABLE
     if not trigger.triggered and not has_findings:
-        return OUTCOME_NO_ACTION_JUSTIFIED
+        # No finding is not, by itself, earned as "nothing to do": a clean probe pass is
+        # mandatory before any NO_ACTION_JUSTIFIED seal (never silence). Unknown is never
+        # treated as clean -- only an explicit ``True`` qualifies, matching the second branch.
+        if probes_clean is True:
+            return OUTCOME_NO_ACTION_JUSTIFIED
+        return OUTCOME_EDIT_CANDIDATE
     if not trigger.triggered and has_findings:
         # A trigger absent but a finding present is not yet earned as "nothing to do": only a
         # clean probe pass may call it justified; anything else is a real attempt to make.

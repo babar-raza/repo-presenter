@@ -234,11 +234,35 @@ def test_no_readme_is_not_applicable_regardless_of_everything_else() -> None:
     assert outcome == OUTCOME_NOT_APPLICABLE
 
 
-def test_no_trigger_and_no_findings_is_no_action_justified() -> None:
+def test_no_trigger_and_no_findings_needs_a_clean_probe_pass_to_be_earned_as_no_action() -> None:
+    """TC-041's own corrected truth table, first branch: a clean probe pass is mandatory before
+    any NO_ACTION_JUSTIFIED seal (the function's own docstring, "never silence") -- the first
+    branch must require ``probes_clean is True`` exactly like the already-correct second branch,
+    with no asymmetry between them."""
+    outcome = classify_outcome(
+        readme_exists=True, trigger=_trigger(False), has_findings=False, probes_clean=True
+    )
+    assert outcome == OUTCOME_NO_ACTION_JUSTIFIED
+
+
+def test_no_trigger_no_findings_but_probes_not_clean_is_not_justified() -> None:
+    """TC-041 truth table row: has_findings=False, probes_clean=False (not deterministic or not
+    idempotent, even though nothing was found) must not be waved through as NO_ACTION_JUSTIFIED."""
+    outcome = classify_outcome(
+        readme_exists=True, trigger=_trigger(False), has_findings=False, probes_clean=False
+    )
+    assert outcome == OUTCOME_EDIT_CANDIDATE
+
+
+def test_no_trigger_no_findings_but_probes_clean_unknown_is_not_justified() -> None:
+    """TC-041 truth table row: has_findings=False, probes_clean=None (unknown) -- unknown must
+    never be treated as clean. This is also the fail-closed row for an unreadable or stale
+    determinism/idempotency signal: everything unknown fails closed to a real attempt, applied to
+    probes_clean exactly as it already is to the trigger itself."""
     outcome = classify_outcome(
         readme_exists=True, trigger=_trigger(False), has_findings=False, probes_clean=None
     )
-    assert outcome == OUTCOME_NO_ACTION_JUSTIFIED
+    assert outcome == OUTCOME_EDIT_CANDIDATE
 
 
 def test_no_trigger_but_a_finding_needs_a_clean_probe_pass_to_be_earned_as_no_action() -> None:
@@ -247,6 +271,10 @@ def test_no_trigger_but_a_finding_needs_a_clean_probe_pass_to_be_earned_as_no_ac
         readme_exists=True, trigger=_trigger(False), has_findings=True, probes_clean=False
     )
     assert not_earned == OUTCOME_EDIT_CANDIDATE
+    not_earned_unknown = classify_outcome(
+        readme_exists=True, trigger=_trigger(False), has_findings=True, probes_clean=None
+    )
+    assert not_earned_unknown == OUTCOME_EDIT_CANDIDATE
     earned = classify_outcome(
         readme_exists=True, trigger=_trigger(False), has_findings=True, probes_clean=True
     )
