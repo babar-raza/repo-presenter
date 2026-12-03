@@ -64,12 +64,19 @@ requires:
 network: false
 negative_control:
   mutate: |-
-    python -X utf8 -c "import pathlib; p = pathlib.Path('src/repo_presenter/readme/validation/must_correct.py'); t = p.read_text(encoding='utf-8'); p.write_text(t.replace('first_copy', 'first_copy_BROKEN'), encoding='utf-8')"
+    python -X utf8 -c "import pathlib; p = pathlib.Path('src/repo_presenter/readme/validation/must_correct.py'); t = p.read_text(encoding='utf-8'); old = 'id(opening if opening is not None else owners[0])'; new = 'id(owners[0])'; assert old in t, 'opening-preference fix not present at the expected text -- update this control to match wherever the real fix landed'; p.write_text(t.replace(old, new), encoding='utf-8')"
   rationale: >
-    Breaks the specific keying mechanism the fix relies on. Must fail the new regression test. If
-    the worker's fix lives in a different function/file (e.g. the port-aware extraction path
-    instead), the negative control is updated in the same commit to target wherever the real fix
-    landed.
+    CORRECTED (first real review pass found the original control vacuous, confirmed by
+    `ops/gatecli.py review`: "VACUOUS CHECKS: the suite still passed with the falsifier applied").
+    The original mutate blindly renamed every occurrence of the identifier `first_copy` to
+    `first_copy_BROKEN` -- a consistent rename is a semantic no-op in Python (every reference to
+    the name changes together), so it broke nothing and the check still passed with the "falsifier"
+    applied. This version instead reverts the actual fix's opening-preference selection
+    (`id(opening if opening is not None else owners[0])`) back to the pre-fix, BL-896-only
+    selection (`id(owners[0])`) -- a real semantic break, since it is exactly the line the fix
+    added. The assert makes a non-matching fix location fail loudly (a false pass) rather than
+    silently; if the worker's fix lives elsewhere or reads differently, update this control to
+    target wherever the real fix landed, per ops/SUPERVISOR.md's falsifier rule.
 evidence:
   - src/repo_presenter/readme/validation/must_correct.py
   - src/repo_presenter/extractors/platforms/java.py

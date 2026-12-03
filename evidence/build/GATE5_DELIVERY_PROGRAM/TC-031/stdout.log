@@ -1,0 +1,94 @@
+
+===== CLEAN RUN 1 =====
+$ python -m pytest tests/issues/test_sandbox_matrix_wiring.py -q
+--- stdout ---
+.........                                                                [100%]
+============================== warnings summary ===============================
+tests\issues\test_sandbox_matrix_wiring.py:54
+  C:\Users\babar\Documents\GitHub\repo-presenter\.gatectl-worktrees\wt-mlogqk47\tests\issues\test_sandbox_matrix_wiring.py:54: PytestUnknownMarkWarning: Unknown pytest.mark.real_sandbox_scope - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html
+    pytestmark = pytest.mark.real_sandbox_scope
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+9 passed, 1 warning in 1.60s
+
+--- stderr ---
+
+
+===== CLEAN RUN 2 =====
+$ python -m pytest tests/issues/test_sandbox_matrix_wiring.py -q
+--- stdout ---
+.........                                                                [100%]
+============================== warnings summary ===============================
+tests\issues\test_sandbox_matrix_wiring.py:54
+  C:\Users\babar\Documents\GitHub\repo-presenter\.gatectl-worktrees\wt-mlogqk47\tests\issues\test_sandbox_matrix_wiring.py:54: PytestUnknownMarkWarning: Unknown pytest.mark.real_sandbox_scope - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html
+    pytestmark = pytest.mark.real_sandbox_scope
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+9 passed, 1 warning in 0.99s
+
+--- stderr ---
+
+
+===== NEGATIVE CONTROL (checks MUST now fail) =====
+mutated: M data/sandbox_write_target.json
+$ python -m pytest tests/issues/test_sandbox_matrix_wiring.py -q
+--- stdout ---
+F..F....F                                                                [100%]
+================================== FAILURES ===================================
+________ test_sandbox_constant_matches_the_configured_repository_today ________
+
+    def test_sandbox_constant_matches_the_configured_repository_today() -> None:
+        """Pins this file's own hardcoded ``SANDBOX`` literal to today's committed config, so a future
+        reader trusts the rest of this module's assumption about what 'the sandbox' names."""
+        config = json.loads(SANDBOX_TARGET_FILE.read_text(encoding="utf-8"))
+>       assert config["sandbox"]["repository"] == SANDBOX
+E       AssertionError: assert 'babar-raza/some-other-repo' == 'babar-raza/repo-presenter'
+E         
+E         - babar-raza/repo-presenter
+E         + babar-raza/some-other-repo
+
+tests\issues\test_sandbox_matrix_wiring.py:82: AssertionError
+___________ test_issue_write_refusal_allows_the_sandbox_repository ____________
+
+    def test_issue_write_refusal_allows_the_sandbox_repository() -> None:
+        """Reads the REAL data/sandbox_write_target.json (no monkeypatch): this is the assertion the
+        negative control (mutating that file's repository field) must flip to a refusal before
+        TC-031a lands a sandbox matrix leg for (a) above to catch it instead."""
+>       assert sandbox_scope.issue_write_refusal(SANDBOX, {VAR: SANDBOX}) is None
+E       assert "issue writes are authorised for the sandbox only: REPO_PRESENTER_PROPOSE_SANDBOX_REPOSITORY must name babar-raza/repo-presenter exactly (it is 'babar-raza/repo-presenter'; the wildcard never applies, and no upstream repository is cleared)" is None
+E        +  where "issue writes are authorised for the sandbox only: REPO_PRESENTER_PROPOSE_SANDBOX_REPOSITORY must name babar-raza/repo-presenter exactly (it is 'babar-raza/repo-presenter'; the wildcard never applies, and no upstream repository is cleared)" = <function issue_write_refusal at 0x00000241E435D800>('babar-raza/repo-presenter', {'REPO_PRESENTER_PROPOSE_SANDBOX_REPOSITORY': 'babar-raza/repo-presenter'})
+E        +    where <function issue_write_refusal at 0x00000241E435D800> = sandbox_scope.issue_write_refusal
+
+tests\issues\test_sandbox_matrix_wiring.py:131: AssertionError
+_ test_the_sandbox_repository_reaches_the_fake_github_client_once_every_gate_is_open _
+
+    def test_the_sandbox_repository_reaches_the_fake_github_client_once_every_gate_is_open() -> None:
+        """Same chain, same fake client, now with the sandbox repository and the variable correctly
+        naming it: every gate is open, so ``live_blockers`` is empty and the write primitives are
+        actually called -- proving the guard is wired into a real path to the client, not a dead end."""
+        fetch, post, patch = _FakeClient(200, []), _FakeClient(201, {"id": 1}), _FakeClient(200, {})
+        ctx = _context(SANDBOX, fetch=fetch, post=post, patch=patch)
+        sandbox_entry = replace(ctx.entry, repository=SANDBOX)
+        environment = {AUTHORIZATION_VARIABLE: "1", VAR: SANDBOX}
+        blockers = live_blockers(sandbox_entry, {"dry_run_cycles": 1}, environment, TokenDecision(True, "ghs_x"))
+>       assert blockers == []
+E       assert ['issue write... is cleared)'] == []
+E         
+E         Left contains one more item: "issue writes are authorised for the sandbox only: REPO_PRESENTER_PROPOSE_SANDBOX_REPOSITORY must name babar-raza/repo-presenter exactly (it is 'babar-raza/repo-presenter'; the wildcard never applies, and no upstream repository is cleared)"
+E         Use -v to get more diff
+
+tests\issues\test_sandbox_matrix_wiring.py:224: AssertionError
+============================== warnings summary ===============================
+tests\issues\test_sandbox_matrix_wiring.py:54
+  C:\Users\babar\Documents\GitHub\repo-presenter\.gatectl-worktrees\wt-mlogqk47\tests\issues\test_sandbox_matrix_wiring.py:54: PytestUnknownMarkWarning: Unknown pytest.mark.real_sandbox_scope - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html
+    pytestmark = pytest.mark.real_sandbox_scope
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/issues/test_sandbox_matrix_wiring.py::test_sandbox_constant_matches_the_configured_repository_today
+FAILED tests/issues/test_sandbox_matrix_wiring.py::test_issue_write_refusal_allows_the_sandbox_repository
+FAILED tests/issues/test_sandbox_matrix_wiring.py::test_the_sandbox_repository_reaches_the_fake_github_client_once_every_gate_is_open
+3 failed, 6 passed, 1 warning in 1.53s
+
+--- stderr ---
+

@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "card": "TC-031",
+  "gate": "GATE5_DELIVERY_PROGRAM",
+  "generated_by": "gatecli",
+  "generated_at": "2026-12-03T10:58:10Z",
+  "base_rev": "99b7aec2c7df9adfa1ae4ee9317041797897960f",
+  "head_rev": "fb4abe11f8fe651deedef00baed9df1aad028586",
+  "card_sha256": "5578310b3fec73d89b02e4a29bb942cfb130df7fcf2f4bfeb6593a89edb7823a",
+  "checker_fileset_sha256": "f7dc3e4d90ea902d81aa9baec68deeda9355b38458e827bdd2a70fde3f430b16",
+  "checker_fileset_scheme": "v3",
+  "fingerprint": {
+    "python": "3.12.10",
+    "platform": "Windows-11-10.0.26300-SP0"
+  },
+  "scope": {
+    "ok": true,
+    "changed_paths": [
+      "tests/issues/test_sandbox_matrix_wiring.py"
+    ],
+    "violations": [],
+    "evaluated": true
+  },
+  "runs": [
+    {
+      "run": 1,
+      "checks": [
+        {
+          "command": "python -m pytest tests/issues/test_sandbox_matrix_wiring.py -q",
+          "exit_code": 0,
+          "duration_s": 3.795,
+          "stdout_sha256": "cfa02d0daa68caa1afda566414b7d12b6e8a8fb41660bdc3e63caf12058315f1"
+        }
+      ],
+      "all_passed": true
+    },
+    {
+      "run": 2,
+      "checks": [
+        {
+          "command": "python -m pytest tests/issues/test_sandbox_matrix_wiring.py -q",
+          "exit_code": 0,
+          "duration_s": 2.574,
+          "stdout_sha256": "65354f7a3df5b2ffe9fc9221462bde1e8be8adadd3f2dfc8e07c1e65706a7864"
+        }
+      ],
+      "all_passed": true
+    }
+  ],
+  "negative_control": {
+    "kind": "mutate",
+    "patch": "python -X utf8 -c \"import pathlib,json; p=pathlib.Path('data/sandbox_write_target.json'); d=json.loads(p.read_text()); d['sandbox']['repository']='babar-raza/some-other-repo'; p.write_text(json.dumps(d), encoding='utf-8')\"",
+    "patch_sha256": "8368bcee3bbc352a1ccfc33fed3d1b842a7366cad8cd8cafcf0c4440f53245e9",
+    "applied": true,
+    "patch_applied_failed": true,
+    "exit_codes": [
+      1
+    ],
+    "tree_changed": [
+      "M data/sandbox_write_target.json"
+    ]
+  },
+  "accepted": true,
+  "reason": "all gates passed"
+}
