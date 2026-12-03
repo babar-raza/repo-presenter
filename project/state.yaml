@@ -220,7 +220,7 @@ owner_review_status:
 
 release_gate_dashboard:
   generated_by: gatecli
-  generated_at: '2026-12-03T10:56:15Z'
+  generated_at: '2026-12-03T11:19:46Z'
   note: Tool-generated from gateverify.rebuild_state() -- never hand-edit this block.
     Historical current_gate/active_work_item below are preserved bootstrap-era narrative,
     not this cursor; this block is the real, evidence-derived release-gate status
@@ -529,16 +529,16 @@ release_gate_dashboard:
       summary: depends on TC-030, not yet accepted
   - id: TC-031
     gate: GATE5_DELIVERY_PROGRAM
+    status: ACCEPTED
+    attempt: 0
+    blocker: null
+    commit: fb4abe11f8fe651deedef00baed9df1aad028586
+    receipt: GATE5_DELIVERY_PROGRAM/TC-031/receipt.json
+  - id: TC-031a
+    gate: GATE5_DELIVERY_PROGRAM
     status: READY
     attempt: 0
     blocker: null
-  - id: TC-031a
-    gate: GATE5_DELIVERY_PROGRAM
-    status: AWAITING_PREREQUISITE
-    attempt: 0
-    blocker:
-      class: AWAITING_PREREQUISITE
-      summary: depends on TC-031, not yet accepted
   - id: TC-032
     gate: GATE5_DELIVERY_PROGRAM
     status: READY
@@ -546,9 +546,11 @@ release_gate_dashboard:
     blocker: null
   - id: TC-033
     gate: GATE5_DELIVERY_PROGRAM
-    status: READY
+    status: ACCEPTED
     attempt: 0
     blocker: null
+    commit: 8e8f197c0525f51c9d9633e3d2bd9c8328968be3
+    receipt: GATE5_DELIVERY_PROGRAM/TC-033/receipt.json
   - id: TC-038
     gate: GATE5_DELIVERY_PROGRAM
     status: READY
@@ -561,9 +563,12 @@ release_gate_dashboard:
     blocker: null
   - id: TC-041
     gate: GATE5_DELIVERY_PROGRAM
-    status: READY
+    status: VERIFICATION_FAILED
     attempt: 0
-    blocker: null
+    blocker:
+      class: VERIFICATION_FAILED
+      summary: 'checks failed: python -m pytest tests/test_lane_l_trigger.py tests/test_lane_l_gate_wp4.py
+        -q; negative-control patch did not apply'
   - id: TC-042
     gate: GATE5_DELIVERY_PROGRAM
     status: ACCEPTED
@@ -600,9 +605,8 @@ release_gate_dashboard:
   - TC-011
   - TC-012b
   - TC-030
-  - TC-031
+  - TC-031a
   - TC-032
-  - TC-033
   - TC-038
   - TC-040
   - TC-041
