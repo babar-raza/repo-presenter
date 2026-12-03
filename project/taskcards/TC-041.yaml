@@ -98,16 +98,23 @@ requires:
 network: false
 negative_control:
   mutate: |-
-    python -X utf8 -c "import pathlib, re; p = pathlib.Path('src/repo_presenter/lane_l_trigger.py'); t = p.read_text(encoding='utf-8'); bs = chr(92); ws = bs + 's*'; nl = bs + 'n'; grp1 = bs + '1'; pattern = '(def classify_outcome.*?not has_findings:' + ws + nl + ws + 'return) OUTCOME_NO_ACTION_JUSTIFIED'; repl = grp1 + ' OUTCOME_EDIT_CANDIDATE'; t2 = re.sub(pattern, repl, t, count=1, flags=re.S); assert t2 != t, 'pattern did not match -- update to the real fix location'; p.write_text(t2, encoding='utf-8')"
+    python -X utf8 -c "import pathlib; p = pathlib.Path('src/repo_presenter/lane_l_trigger.py'); t = p.read_text(encoding='utf-8'); old = '        if probes_clean is True:' + chr(10) + '            return OUTCOME_NO_ACTION_JUSTIFIED' + chr(10) + '        return OUTCOME_EDIT_CANDIDATE'; new = '        return OUTCOME_NO_ACTION_JUSTIFIED'; assert t.count(old) >= 1, 'pattern not found -- update to the real fix location'; idx = t.index(old); t2 = t[:idx] + new + t[idx+len(old):]; assert t2 != t; p.write_text(t2, encoding='utf-8')"
   rationale: >
-    CORRECTED (second-pass adversarial review): the prior version inserted a bare Python comment,
-    which has zero runtime effect and can never break any test -- a real but inert negative control.
-    This version swaps the first branch's actual return VALUE (a semantic break, per
-    ops/SUPERVISOR.md's falsifier rule: prefer rebinding the guard/value over a textual change), and
-    the script asserts the substitution actually matched before writing, so a silent no-op is itself
-    an error rather than a false pass. If the worker's fix changes this branch's structure enough
-    that the regex no longer matches, the assertion fails loudly, and the negative control is updated
-    in the same commit to target wherever the real fix landed.
+    CORRECTED AGAIN (real review pass found the prior regex-based control stopped matching): the
+    real fix makes both not-triggered branches structurally identical
+    (`if probes_clean is True: return OUTCOME_NO_ACTION_JUSTIFIED` / `return OUTCOME_EDIT_CANDIDATE`),
+    separated by an explanatory comment the prior regex's `\s*\n\s*return` span did not expect --
+    the pattern stopped matching once the real, correct fix landed, and the review's own "negative
+    control did not apply" check correctly refused to treat that as acceptance. This version locates
+    the exact first occurrence of the shared three-line block (plain string match, no regex) and
+    reverts ONLY that first occurrence to an unconditional `return OUTCOME_NO_ACTION_JUSTIFIED` --
+    the precise original bug, reintroduced in branch 1 only, leaving branch 2 untouched. Verified
+    directly against the real worker implementation: the mutation makes exactly
+    test_no_trigger_no_findings_but_probes_not_clean_is_not_justified,
+    test_no_trigger_no_findings_but_probes_clean_unknown_is_not_justified, and their two
+    lane_l_gate_wp4 counterparts fail (4 failed, 28 passed), and reverting restores a clean run. If
+    the worker's fix changes this shared block's text, the negative control is updated in the same
+    commit to target wherever the real fix landed.
 evidence:
   - src/repo_presenter/lane_l_trigger.py
   - src/repo_presenter/lane_l_gate.py
