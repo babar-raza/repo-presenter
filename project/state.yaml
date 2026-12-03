@@ -220,7 +220,7 @@ owner_review_status:
 
 release_gate_dashboard:
   generated_by: gatecli
-  generated_at: '2026-12-03T11:38:20Z'
+  generated_at: '2026-12-03T12:00:42Z'
   note: Tool-generated from gateverify.rebuild_state() -- never hand-edit this block.
     Historical current_gate/active_work_item below are preserved bootstrap-era narrative,
     not this cursor; this block is the real, evidence-derived release-gate status
@@ -339,9 +339,11 @@ release_gate_dashboard:
         negative-control patch did not apply'
   - id: TC-011
     gate: GATE5_DELIVERY_PROGRAM
-    status: READY
+    status: AWAITING_PREREQUISITE
     attempt: 0
-    blocker: null
+    blocker:
+      class: AWAITING_PREREQUISITE
+      summary: depends on TC-025, not yet accepted
   - id: TC-012
     gate: GATE4_PRODUCTION
     status: ACCEPTED
@@ -489,11 +491,11 @@ release_gate_dashboard:
     receipt: GATE5_DELIVERY_PROGRAM/TC-024/receipt.json
   - id: TC-025
     gate: GATE5_DELIVERY_PROGRAM
-    status: ACCEPTED
+    status: STALE_RECEIPT
     attempt: 0
-    blocker: null
-    commit: b2b03b3964700880caefba14ff9228dafd687c3b
-    receipt: GATE5_DELIVERY_PROGRAM/TC-025/receipt.json
+    blocker:
+      class: STALE_RECEIPT
+      summary: card definition changed since this receipt was generated -- re-verify
   - id: TC-026
     gate: GATE5_DELIVERY_PROGRAM
     status: ACCEPTED
@@ -565,11 +567,11 @@ release_gate_dashboard:
     blocker: null
   - id: TC-041
     gate: GATE5_DELIVERY_PROGRAM
-    status: VERIFICATION_FAILED
+    status: ACCEPTED
     attempt: 0
-    blocker:
-      class: VERIFICATION_FAILED
-      summary: negative-control patch did not apply
+    blocker: null
+    commit: 7f856d1e5886686affa5bc4b130a81f9c57213c7
+    receipt: GATE5_DELIVERY_PROGRAM/TC-041/receipt.json
   - id: TC-042
     gate: GATE5_DELIVERY_PROGRAM
     status: ACCEPTED
@@ -600,16 +602,15 @@ release_gate_dashboard:
     attempt: 0
     blocker:
       class: AWAITING_PREREQUISITE
-      summary: depends on TC-030a, TC-041, TC-042a, not yet accepted
+      summary: depends on TC-030a, TC-042a, not yet accepted
   ready:
   - TC-005
-  - TC-011
   - TC-012b
+  - TC-025
   - TC-030a
   - TC-031a
   - TC-038
   - TC-040
-  - TC-041
   - TC-042a
   - TC-044a
 current_gate:

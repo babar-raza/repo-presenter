@@ -1,0 +1,91 @@
+
+===== CLEAN RUN 1 =====
+$ python -m pytest tests/scripts/test_r46_proof_manifest.py tests/scripts/test_r46_proof_score.py tests/scripts/test_r46_proof_seed.py tests/core/git_safety/test_clone_pinned_revision.py tests/test_present_pinned_revision.py -q
+--- stdout ---
+................................................                         [100%]
+48 passed in 79.00s (0:01:19)
+
+--- stderr ---
+
+
+===== CLEAN RUN 2 =====
+$ python -m pytest tests/scripts/test_r46_proof_manifest.py tests/scripts/test_r46_proof_score.py tests/scripts/test_r46_proof_seed.py tests/core/git_safety/test_clone_pinned_revision.py tests/test_present_pinned_revision.py -q
+--- stdout ---
+................................................                         [100%]
+48 passed in 72.73s (0:01:12)
+
+--- stderr ---
+
+
+===== NEGATIVE CONTROL (checks MUST now fail) =====
+mutated: M scripts/r46_proof_score.py
+$ python -m pytest tests/scripts/test_r46_proof_manifest.py tests/scripts/test_r46_proof_score.py tests/scripts/test_r46_proof_seed.py tests/core/git_safety/test_clone_pinned_revision.py tests/test_present_pinned_revision.py -q
+--- stdout ---
+............................FF..................                         [100%]
+================================== FAILURES ===================================
+_________ TestScoreCohort.test_the_stated_counterexample_is_defeated __________
+
+self = <test_r46_proof_score.TestScoreCohort object at 0x0000019547708C50>
+
+    def test_the_stated_counterexample_is_defeated(self) -> None:
+        """The plan's own stated counterexample: overall aggregate clears 85% (padded by
+        REPLAYED cells that are already known to seal) while the FRESH-mode subset does not --
+        and every OTHER property independently passes. The scorer must still fail overall."""
+        fresh = [_failed(f"org/fresh-{i}", MODE_FRESH) for i in range(2)]  # 0% FRESH
+        replayed = [_sealed(f"org/replayed-{i}", MODE_REPLAYED) for i in range(18)]  # 100% REPLAYED
+        cells = fresh + replayed  # overall = 18/20 = 90%, clears 85% on aggregate alone
+    
+        universal = score_universal(cells)
+        assert universal.has_evidence and not universal.passed  # the property itself catches it
+    
+        result = score_cohort(cells, portfolio_size=len(cells))
+    
+>       assert not result.overall_pass
+E       AssertionError: assert not True
+E        +  where True = ScoreResult(properties=(PropertyEvidence(name='universal', has_evidence=True, value=0.0, threshold=0.85, detail='overa...il='20/20 of the whole portfolio ran on the hosted runner')), overall_pass=True, reasons=('universal: 0.000 < 0.850',)).overall_pass
+
+tests\scripts\test_r46_proof_score.py:212: AssertionError
+_ TestScoreCohort.test_any_single_property_missing_evidence_fails_overall_independent_of_the_others _
+
+self = <test_r46_proof_score.TestScoreCohort object at 0x000001954770AAB0>
+
+    def test_any_single_property_missing_evidence_fails_overall_independent_of_the_others(
+        self,
+    ) -> None:
+        """Four properties pass cleanly; only ``repeatable`` has zero evidence (no repeat pass
+        recorded at all -- every other field stays exactly as the fully-passing cohort's). The
+        overall verdict must still fail."""
+        cells = [
+            CellOutcome(
+                repository=c.repository,
+                lane=c.lane,
+                mode=c.mode,
+                sealed=c.sealed,
+                hosted=c.hosted,
+                repeat_sealed=None,  # strips only the repeat-pass evidence
+            )
+            for c in _fully_passing_cohort()
+        ]
+    
+        repeatable = score_repeatable(cells)
+        assert not repeatable.has_evidence
+        universal = score_universal(cells)
+        robust = score_robust(cells)
+        reliable = score_reliable(cells)
+        proven = score_proven_on_hosted_runner(cells, portfolio_size=len(cells))
+        assert universal.passed and robust.passed and reliable.passed and proven.passed
+    
+        result = score_cohort(cells, portfolio_size=len(cells))
+    
+>       assert not result.overall_pass
+E       AssertionError: assert not True
+E        +  where True = ScoreResult(properties=(PropertyEvidence(name='universal', has_evidence=True, value=1.0, threshold=0.85, detail='overa...ail='20/20 of the whole portfolio ran on the hosted runner')), overall_pass=True, reasons=('repeatable: no evidence',)).overall_pass
+
+tests\scripts\test_r46_proof_score.py:243: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/scripts/test_r46_proof_score.py::TestScoreCohort::test_the_stated_counterexample_is_defeated
+FAILED tests/scripts/test_r46_proof_score.py::TestScoreCohort::test_any_single_property_missing_evidence_fails_overall_independent_of_the_others
+2 failed, 46 passed in 80.52s (0:01:20)
+
+--- stderr ---
+

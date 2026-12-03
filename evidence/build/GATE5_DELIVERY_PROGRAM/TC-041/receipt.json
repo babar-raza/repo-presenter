@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "card": "TC-041",
+  "gate": "GATE5_DELIVERY_PROGRAM",
+  "generated_by": "gatecli",
+  "generated_at": "2026-12-03T11:58:33Z",
+  "base_rev": "99b7aec2c7df9adfa1ae4ee9317041797897960f",
+  "head_rev": "7f856d1e5886686affa5bc4b130a81f9c57213c7",
+  "card_sha256": "4da9c13c00c369dc3c2a94933769c3c7fb3e51dee9430ebbda0e429f31fe3078",
+  "checker_fileset_sha256": "5f61868f95d80d935f252a1a94d346215aeb7355a36fd5590b0d1fecde66b9c9",
+  "checker_fileset_scheme": "v3",
+  "fingerprint": {
+    "python": "3.12.10",
+    "platform": "Windows-11-10.0.26300-SP0"
+  },
+  "scope": {
+    "ok": true,
+    "changed_paths": [
+      "src/repo_presenter/lane_l_trigger.py",
+      "tests/test_lane_l_gate_wp4.py",
+      "tests/test_lane_l_trigger.py"
+    ],
+    "violations": [],
+    "evaluated": true
+  },
+  "runs": [
+    {
+      "run": 1,
+      "checks": [
+        {
+          "command": "python -m pytest tests/test_lane_l_trigger.py tests/test_lane_l_gate_wp4.py -q",
+          "exit_code": 0,
+          "duration_s": 416.883,
+          "stdout_sha256": "e6c4aba37d4e62e310cc74d1fd77503089bf6c952b2a7562b621375aac81d1e7"
+        }
+      ],
+      "all_passed": true
+    },
+    {
+      "run": 2,
+      "checks": [
+        {
+          "command": "python -m pytest tests/test_lane_l_trigger.py tests/test_lane_l_gate_wp4.py -q",
+          "exit_code": 0,
+          "duration_s": 337.241,
+          "stdout_sha256": "641c522d2fd43f5053729c5229dfa78a6f2bceabbe048a2afc77def34206aa7b"
+        }
+      ],
+      "all_passed": true
+    }
+  ],
+  "negative_control": {
+    "kind": "mutate",
+    "patch": "python -X utf8 -c \"import pathlib; p = pathlib.Path('src/repo_presenter/lane_l_trigger.py'); t = p.read_text(encoding='utf-8'); old = '        if probes_clean is True:' + chr(10) + '            return OUTCOME_NO_ACTION_JUSTIFIED' + chr(10) + '        return OUTCOME_EDIT_CANDIDATE'; new = '        return OUTCOME_NO_ACTION_JUSTIFIED'; assert t.count(old) >= 1, 'pattern not found -- update to the real fix location'; idx = t.index(old); t2 = t[:idx] + new + t[idx+len(old):]; assert t2 != t; p.write_text(t2, encoding='utf-8')\"",
+    "patch_sha256": "fe2b45f1f82e9f433a94616de476cabe5602044e3e4ddcddd191da5588dc92cf",
+    "applied": true,
+    "patch_applied_failed": true,
+    "exit_codes": [
+      124
+    ],
+    "tree_changed": [
+      "M src/repo_presenter/lane_l_trigger.py"
+    ]
+  },
+  "accepted": true,
+  "reason": "all gates passed"
+}

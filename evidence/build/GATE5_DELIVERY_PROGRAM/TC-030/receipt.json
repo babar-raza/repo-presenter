@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "card": "TC-030",
+  "gate": "GATE5_DELIVERY_PROGRAM",
+  "generated_by": "gatecli",
+  "generated_at": "2026-12-03T11:30:21Z",
+  "base_rev": "99b7aec2c7df9adfa1ae4ee9317041797897960f",
+  "head_rev": "afa2a8abdf417534048f15626399a24fda3dc506",
+  "card_sha256": "f87659631093ac7bfa0e40b226690907c8509ee91ee7ac9397489ff4e765e2d4",
+  "checker_fileset_sha256": "23a479ffef6e11d230a3f4d75ab0d0839a56f2fab2bce56742073a72b76b890f",
+  "checker_fileset_scheme": "v3",
+  "fingerprint": {
+    "python": "3.12.10",
+    "platform": "Windows-11-10.0.26300-SP0"
+  },
+  "scope": {
+    "ok": true,
+    "changed_paths": [
+      "scripts/r46_proof_check_freeze.py",
+      "scripts/r46_proof_manifest.py",
+      "scripts/r46_proof_score.py",
+      "scripts/r46_proof_seed.py",
+      "src/repo_presenter/core/git_safety/clone.py",
+      "src/repo_presenter/present.py",
+      "tests/core/git_safety/test_clone_pinned_revision.py",
+      "tests/scripts/test_r46_proof_manifest.py",
+      "tests/scripts/test_r46_proof_score.py",
+      "tests/scripts/test_r46_proof_seed.py",
+      "tests/test_present_pinned_revision.py"
+    ],
+    "violations": [],
+    "evaluated": true
+  },
+  "runs": [
+    {
+      "run": 1,
+      "checks": [
+        {
+          "command": "python -m pytest tests/scripts/test_r46_proof_manifest.py tests/scripts/test_r46_proof_score.py tests/scripts/test_r46_proof_seed.py tests/core/git_safety/test_clone_pinned_revision.py tests/test_present_pinned_revision.py -q",
+          "exit_code": 0,
+          "duration_s": 81.055,
+          "stdout_sha256": "da2bcd533e54bab765a1f327c3af30d31814e2dd31e37ab5e3f0e78500048803"
+        }
+      ],
+      "all_passed": true
+    },
+    {
+      "run": 2,
+      "checks": [
+        {
+          "command": "python -m pytest tests/scripts/test_r46_proof_manifest.py tests/scripts/test_r46_proof_score.py tests/scripts/test_r46_proof_seed.py tests/core/git_safety/test_clone_pinned_revision.py tests/test_present_pinned_revision.py -q",
+          "exit_code": 0,
+          "duration_s": 74.493,
+          "stdout_sha256": "c3426c45431d613af6eeaa4379a29e8af5d3b5b5c3185c45ece62629aca3f5fc"
+        }
+      ],
+      "all_passed": true
+    }
+  ],
+  "negative_control": {
+    "kind": "mutate",
+    "patch": "python -X utf8 -c \"import pathlib; p = pathlib.Path('scripts/r46_proof_score.py'); t = p.read_text(encoding='utf-8'); p.write_text(t.replace('all(', 'any('), encoding='utf-8')\"",
+    "patch_sha256": "3cb4a5f76f1b289a2e242706674f49535f5f262ec348ee32b3f1feffa56c2463",
+    "applied": true,
+    "patch_applied_failed": true,
+    "exit_codes": [
+      1
+    ],
+    "tree_changed": [
+      "M scripts/r46_proof_score.py"
+    ]
+  },
+  "accepted": true,
+  "reason": "all gates passed"
+}

@@ -3926,11 +3926,24 @@ items:
     type: gap
     source: "plan v6.5 sec 3.6 GAP-LLTRIG, sec 4 A-11, §9 Phase 3; docs/RULINGS.md R16, R21; src/repo_presenter/lane_l_trigger.py classify_outcome"
     priority: P0
-    status: active
+    status: done
     implementation_path: "project/taskcards/TC-041.yaml"
-    acceptance: "TC-041 ACCEPTED (ops/gatecli.py validate); every truth-table row in TC-041 covered by a passing regression test"
+    acceptance: "TC-041 ACCEPTED (ops/gatecli.py review TC-041 --base 99b7aec2 --head 7f856d1e, issue-rev re-pinned to main after the card's own negative control needed a real fix); every truth-table row covered by a passing regression test; merged to main a5355024"
+    evidence:
+      - "reverified: TC-041"
+    next_action: "none for this gap. The card's own required retroactive re-scan of every currently-recorded NO_ACTION_JUSTIFIED Lane L seal against the corrected rule is explicitly deferred as a follow-up (see BL-907) -- the worker found that in the real caller (lane_l_run.py), probes_clean is always a plain bool, never None, so has_findings=False reduces exactly to deterministic and idempotent there; only a cell with probes_clean=False in that reduction was ever mis-classified, and portfolio_gate.py/portfolio_delivery_count.py derive their own NO_ACTION_JUSTIFIED bucket independently (R16 byte comparison), already agreeing with the corrected rule"
+    updated: "2026-12-03"
+
+  - id: BL-907
+    title: "Retroactive re-scan of every currently-recorded NO_ACTION_JUSTIFIED Lane L seal against TC-041's corrected classify_outcome rule, not yet run"
+    type: task
+    source: "project/taskcards/TC-041.yaml actions/closeout; commit a5355024 (GATE5_DELIVERY_PROGRAM/TC-041)"
+    priority: P2
+    status: open
+    implementation_path: "zero-call: for each recorded NO_ACTION_JUSTIFIED Lane L seal, re-derive has_findings/probes_clean from its own stored signals and re-run the corrected classify_outcome; any cell that reclassifies away from NO_ACTION_JUSTIFIED is filed as its own named follow-up citing a5355024 -- README bytes and R10 seal history untouched, only the disposition label"
+    acceptance: "every currently-recorded NO_ACTION_JUSTIFIED Lane L seal has been re-checked under the corrected rule; any reclassified cell is named with its own evidence"
     evidence: []
-    next_action: "dispatched 2026-12-03; awaiting worker commit and supervisor review via ops/gatecli.py review"
+    next_action: "not yet dispatched"
     updated: "2026-12-03"
 
   - id: BL-899

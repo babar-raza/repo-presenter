@@ -1,0 +1,26 @@
+
+===== CLEAN RUN 1 =====
+$ python -m pytest tests/test_lane_l_trigger.py tests/test_lane_l_gate_wp4.py -q
+--- stdout ---
+................................                                         [100%]
+32 passed in 412.24s (0:06:52)
+
+--- stderr ---
+
+
+===== CLEAN RUN 2 =====
+$ python -m pytest tests/test_lane_l_trigger.py tests/test_lane_l_gate_wp4.py -q
+--- stdout ---
+................................                                         [100%]
+32 passed in 334.26s (0:05:34)
+
+--- stderr ---
+
+
+===== NEGATIVE CONTROL (checks MUST now fail) =====
+mutated: M src/repo_presenter/lane_l_trigger.py
+$ python -m pytest tests/test_lane_l_trigger.py tests/test_lane_l_gate_wp4.py -q
+--- stdout ---
+
+--- stderr ---
+TIMEOUT after 420s
