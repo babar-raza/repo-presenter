@@ -712,7 +712,20 @@ def _withhold_flagged(
             and flat_squash(readme).count(wanted) > len(owners)
         )
         if not outside:
-            first_copy[i] = id(owners[0])
+            # ``owners`` walks ``new_units["units"]`` in the authoring stage's own generation
+            # order, not the README's rendered position -- the renderer re-sorts by
+            # ``section_order`` before printing (``renderer.without_repeated_paragraphs``).
+            # BL-896 assumed the two coincide and kept whichever owner happened to come first in
+            # that generation order. The opening is the one slot no lever below this point can
+            # ever drop (no fallback text of its own, no capability/hub/type release, and
+            # explicitly excluded from ``duplicate_unit_dropped``): when it is also an owner and
+            # a different owner is kept instead, both copies survive and the finding never clears
+            # (TC-033, R28 checked and ruled out -- the gap is this ordering, not a Java-port
+            # variant; Words Java run 45987700340, still ``duplicate_paragraph`` on the same-hour
+            # re-run after BL-896 merged). The opening stays whenever it owns the paragraph;
+            # otherwise the first owner in generation order, as BL-896 had it.
+            opening = next((u for u in owners if str(u.get("slot", "")) == "opening"), None)
+            first_copy[i] = id(opening if opening is not None else owners[0])
 
     for unit in new_units["units"]:
         slot, section = str(unit.get("slot", "")), str(unit.get("section", ""))
