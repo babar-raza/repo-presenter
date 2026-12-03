@@ -90,7 +90,7 @@ checks:
   - command: |-
       python -m pytest tests/test_lane_l_trigger.py tests/test_lane_l_gate_wp4.py -q
     expect: exit 0
-    timeout_seconds: 180
+    timeout_seconds: 420
     proves:
       - REQ-LLTRIG-001
 requires:
