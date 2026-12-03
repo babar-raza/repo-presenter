@@ -43,8 +43,13 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
 from repo_presenter.acceptance.record import (  # noqa: E402
+    CANARY_NOT_RUN,
     CANDIDATE_DIGEST_FIELD,
+    CONTENT_BOUND,
+    REVISION_ONLY,
+    acceptance_binding,
     candidate_sha256,
+    canary_mechanism_version,
     valid_candidate_digest,
 )
 from repo_presenter.acceptance.audit.score import (  # noqa: E402
@@ -58,6 +63,7 @@ from repo_presenter.acceptance.audit.seed import (  # noqa: E402
     decrypt_seed_manifest,
     key_manifest_by_case_id,
 )
+from repo_presenter.readme.bundle.seal import CANARY_OPERATORS  # noqa: E402
 
 SCHEMA = "acceptance-records/1"
 SEEDED_RECALL_MIN = 0.90
@@ -125,13 +131,18 @@ def _adjudication_index(adjudications: Sequence[Mapping[str, Any]]) -> dict[tupl
 class CaseEvidence(NamedTuple):
     """What the deterministic adjudicator knows about one audited seal, none of it from the auditor:
     its lane, the facts it was sealed with, its sealed README, the lines of that README that are
-    deterministic derivations from those facts, and whether it re-certifies at the audited revision."""
+    deterministic derivations from those facts, whether it re-certifies at the audited revision,
+    and (TC-032) the matched seal's own ``manifest.json`` ``canaries`` field, read exactly as
+    ``readme.bundle.seal.candidate_canaries`` wrote it at seal time -- empty when the matched seal's
+    manifest carries no such field at all (sealed before the mechanism existed) or is unreadable,
+    never invented here."""
 
     lane: str
     facts: Any
     sealed: str
     derived: frozenset[int]
     certified: bool
+    canaries: Mapping[str, bool] = {}
 
 
 def contradicted_lines(text: str, facts: Any) -> frozenset[int]:
@@ -268,12 +279,25 @@ def case_evidence(
             original = original_path.read_text(encoding="utf-8") if original_path.is_file() else ""
         except (OSError, ValueError):
             continue
+        # TC-032: the matched seal's OWN manifest.json canaries field -- the same bundle path
+        # already opened above for facts.json/README.md, never a hardcoded {}. A missing or
+        # unreadable manifest, or one carrying no "canaries" key at all (sealed before the
+        # mechanism existed), reads as "nothing recorded" (empty dict), never invented here.
+        try:
+            manifest_document = json.loads((bundle / "manifest.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            manifest_document = {}
+        raw_canaries = manifest_document.get("canaries") if isinstance(manifest_document, dict) else None
+        canaries = (
+            {str(k): bool(v) for k, v in raw_canaries.items()} if isinstance(raw_canaries, dict) else {}
+        )
         seal_revision, certified = recertified.get((repository, lane), ("", False))
         found[str(entry["case_id"])] = CaseEvidence(
             lane=lane, facts=facts, sealed=sealed,
             derived=_narrowed(derived_lines(lane, sealed, facts, bundle, original), clearable_for, seal, sealed,
                               str(entry["case_id"])),
             certified=bool(certified) and seal_revision == revision,
+            canaries=canaries,
         )
     return found
 
@@ -350,6 +374,37 @@ def candidate_identity(clean: bool, manifest_digest: Any, audited: bytes | None)
     return manifest_digest or seen, ""
 
 
+def case_canaries(
+    case_id: str,
+    evidence: Mapping[str, CaseEvidence],
+    audited: Mapping[str, bytes],
+) -> tuple[dict[str, Any], str]:
+    """(TC-032) The real per-operator canary outcomes for one case, and the ``acceptance_binding``
+    of the matched seal's own evidence to the bytes actually audited.
+
+    Reuses ``record.py``'s own exact-digest binding mechanism (``acceptance_binding``/
+    ``candidate_sha256``) rather than inventing a second one: the matched seal's ``canaries``
+    value (``CaseEvidence.canaries``) is trusted ONLY when its own README bytes are
+    ``CONTENT_BOUND`` to the exact bytes the auditor read for this case -- never on a revision
+    match alone. A later reseal of the SAME revision can carry different bytes and therefore
+    different canary outcomes (the aspose-pdf-foss/Aspose.PDF-FOSS-for-Cpp cross-revision case
+    named in this card); ``seal_matching_text`` itself may also pick the CLOSEST seal, not an
+    exact one, when no seal's README matches the audited text byte for byte. Every operator in
+    the CURRENT ``CANARY_OPERATORS`` this mechanism did not run for the matched seal -- sealed
+    before it grew to include that operator, the clean README admitted no mutation for it, or the
+    evidence is not content-bound at all -- carries ``CANARY_NOT_RUN``, never a silent ``False``."""
+    case = evidence.get(case_id)
+    audited_bytes = audited.get(case_id)
+    sealed_digest = candidate_sha256(case.sealed.encode("utf-8")) if case is not None else None
+    if audited_bytes is None:
+        binding = REVISION_ONLY  # cannot verify the bytes actually audited at all
+    else:
+        binding = acceptance_binding(sealed_digest, candidate_sha256(audited_bytes))
+    if case is None or binding != CONTENT_BOUND:
+        return {op: CANARY_NOT_RUN for op in CANARY_OPERATORS}, binding
+    return {op: case.canaries.get(op, CANARY_NOT_RUN) for op in CANARY_OPERATORS}, binding
+
+
 def build_records_document(
     seed_run_id: str,
     case_index: Sequence[Mapping[str, Any]],
@@ -361,6 +416,7 @@ def build_records_document(
     adjudications: Sequence[Mapping[str, Any]] = (),
     verbatim_baseline: Callable[[str, int], bool] | None = None,
     audited: Mapping[str, bytes] | None = None,
+    evidence: Mapping[str, CaseEvidence] | None = None,
 ) -> dict[str, Any]:
     originals = {str(m.get("candidate_id")): m.get(ORIGINAL_DIGEST_KEY) for m in manifest}
     shapes = {str(m.get("candidate_id")): m.get("shape") for m in manifest}
@@ -395,6 +451,9 @@ def build_records_document(
         and not _residual(str(f.get("candidate_id")), f.get("line"))
     }
     batch_passed = not reasons
+    # TC-032: the canary mechanism's own version, fixed once per document -- every record in one
+    # batch was written under the same CURRENT CANARY_OPERATORS tuple.
+    mechanism_version = canary_mechanism_version(CANARY_OPERATORS)
     records: list[dict[str, Any]] = []
     for entry in case_index:
         case_id = str(entry["case_id"])
@@ -403,12 +462,15 @@ def build_records_document(
         seal_revision, certified = recertified.get((repository, lane), ("", False))
         validated = bool(certified) and seal_revision == revision
         digest, identity_problem = candidate_identity(clean, originals.get(case_id), (audited or {}).get(case_id))
+        real_canaries, canary_binding = case_canaries(case_id, evidence or {}, audited or {})
         records.append({
             "case_id": case_id, "repository": repository, "lane": lane, "revision": revision,
             "role": "clean_control" if clean else "seeded",
             "deterministically_validated": validated,
             "mechanism_verdicts": {"recertify": validated},
-            "canaries": {},
+            "canaries": real_canaries,
+            "canary_binding": canary_binding,
+            "mechanism_version": mechanism_version,
             "audit_passed": bool(batch_passed and clean and case_id not in flagged and not identity_problem),
             **({CANDIDATE_DIGEST_FIELD: digest} if digest else {}),
             **({"identity_problem": identity_problem} if identity_problem else {}),
@@ -546,6 +608,7 @@ def main(
         args.seed_run_id, case_index, manifest, findings, recertified, dry_run=args.dry_run,
         adjudications=adjudications, audited=read_audited_bytes(case_index, args.case_index.parent / "candidates"),
         verbatim_baseline=None if args.dry_run else baseline_checker(case_index, args.case_index.parent / "candidates"),
+        evidence=cases,
     )
     args.out.write_text(json.dumps(document, indent=2, sort_keys=True), encoding="utf-8")
     passed = sum(1 for r in document["records"] if r["audit_passed"])

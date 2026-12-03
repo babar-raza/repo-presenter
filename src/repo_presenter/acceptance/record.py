@@ -79,7 +79,7 @@ import hashlib
 import json
 import re
 import subprocess
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
@@ -105,6 +105,8 @@ __all__ = [
     "classify",
     "mechanism_passing",
     "verify_attestation",
+    "CANARY_NOT_RUN",
+    "canary_mechanism_version",
 ]
 
 GENERATED = "generated"
@@ -247,6 +249,15 @@ def load_certificates(
     )
 
 
+#: TC-032: the per-operator marker a canary carries when the matched seal's own ``manifest.json``
+#: has no entry for it -- sealed before ``readme.bundle.seal.CANARY_OPERATORS`` grew to include it,
+#: the clean README admitted no mutation for it, or the matched seal is not ``CONTENT_BOUND`` to the
+#: bytes actually audited (see ``acceptance_binding`` below). A non-empty string, never a silent
+#: ``False``: ``AcceptanceRecord.canaries_caught``'s vacuous-pass-on-missing semantics apply to it
+#: exactly as they do to an operator left out of the dict entirely.
+CANARY_NOT_RUN = "NOT_RUN"
+
+
 @dataclass(frozen=True)
 class AcceptanceRecord:
     """The raw, explicit signals ``classify_record`` folds into one ``AcceptanceState``. Every
@@ -269,6 +280,12 @@ class AcceptanceRecord:
         default_factory=lambda: _no_certificates("no certificates loaded for this record")
     )
     audit_passed: bool = False
+    #: TC-032: the canary mechanism's own version identity (``canary_mechanism_version`` of the
+    #: ``CANARY_OPERATORS`` tuple in force when this record's ``canaries`` were computed), so a
+    #: future operator addition is detectable against an older record instead of the two looking
+    #: identical. Defaults to "" - a record built with no further information names no mechanism,
+    #: exactly like every other field here fails closed.
+    mechanism_version: str = ""
     #: Set ``True`` only by ``build_record`` after a real, successful ``verify_attestation`` call
     #: - never hand-set ``True`` by a caller that has not actually verified one.
     attested: bool = False
@@ -375,6 +392,7 @@ def build_record(
     deterministically_validated: bool = False,
     mechanism_verdicts: Mapping[str, bool] | None = None,
     canaries: Mapping[str, bool] | None = None,
+    mechanism_version: str = "",
     audit_passed: bool = False,
     attestation_path: str | Path | None = None,
     expected_workflow: str | None = None,
@@ -412,6 +430,7 @@ def build_record(
         deterministically_validated=deterministically_validated,
         mechanism_verdicts=dict(mechanism_verdicts or {}),
         canaries=dict(canaries or {}),
+        mechanism_version=mechanism_version,
         certificates=certificates,
         audit_passed=audit_passed,
         attested=attested,
@@ -456,6 +475,15 @@ def candidate_sha256(data: bytes) -> str:
 
 def valid_candidate_digest(value: Any) -> bool:
     return isinstance(value, str) and _SHA256.fullmatch(value) is not None
+
+
+def canary_mechanism_version(operators: Sequence[str]) -> str:
+    """TC-032: a digest identity for one ``CANARY_OPERATORS`` tuple (``readme.bundle.seal``'s own
+    current one, at the moment a record is written) -- reuses ``candidate_sha256``'s own hashing,
+    not a second mechanism, so two records carry the same ``mechanism_version`` exactly when they
+    were computed under the same ordered set of operators, and an addition or removal is
+    detectable without re-deriving a bespoke comparison."""
+    return candidate_sha256("|".join(operators).encode("utf-8"))
 
 
 def acceptance_binding(record_digest: Any, current_sha256: str) -> str:
