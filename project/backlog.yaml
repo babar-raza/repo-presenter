@@ -3908,3 +3908,120 @@ items:
     evidence: []
     next_action: "supervisor merges, re-runs Words Java Lane R, then briefs a worker for BC-05 section_fit if it remains"
     updated: "2026-11-27"
+
+  # ---------------------------------------------------------------------------------------------------------------
+  # Production-finalization plan v6.5, sec 3.6 gap register, filed 2026-12-03 as Phase 0 lands. Each row names the
+  # real taskcard that closes it (project/taskcards/TC-NNN.yaml), satisfying ops/checks/backlog_check.py's
+  # untracked_cards() rule directly rather than by coincidental text match. TC-030/031/032/033 are not repeated
+  # here: untracked_cards() already resolves them via pre-existing text in BL-040/BL-041 (a historical, now-
+  # superseded card-numbering round that happens to name the same IDs for different work -- the real, current
+  # TC-030/031/032/033 are the ones at project/taskcards/, dispatched 2026-12-03).
+  # ---------------------------------------------------------------------------------------------------------------
+
+  - id: BL-898
+    title: "GAP-LLTRIG: Lane L classify_outcome's first branch reaches NO_ACTION_JUSTIFIED without checking probes_clean (TC-041)"
+    type: gap
+    source: "plan v6.5 sec 3.6 GAP-LLTRIG, sec 4 A-11, §9 Phase 3; docs/RULINGS.md R16, R21; src/repo_presenter/lane_l_trigger.py classify_outcome"
+    priority: P0
+    status: active
+    implementation_path: "project/taskcards/TC-041.yaml"
+    acceptance: "TC-041 ACCEPTED (ops/gatecli.py validate); every truth-table row in TC-041 covered by a passing regression test"
+    evidence: []
+    next_action: "dispatched 2026-12-03; awaiting worker commit and supervisor review via ops/gatecli.py review"
+    updated: "2026-12-03"
+
+  - id: BL-899
+    title: "GAP-TERM: scheduler and publication gate use two different terminal-cell predicates; PSD Java Lane R overdue recheck deadlocked (TC-042, TC-042a)"
+    type: gap
+    source: "plan v6.5 sec 3.6 GAP-TERM, sec 4 A-8/A-9; docs/RULINGS.md R15, R24, R36; scripts/select_scheduled_cohort.py; src/repo_presenter/propose/portfolio_gate.py recorded_terminal"
+    priority: P0
+    status: active
+    implementation_path: "project/taskcards/TC-042.yaml (worker: logic unification) -> project/taskcards/TC-042a.yaml (supervisor: data/terminal_cells.json migration, depends_on TC-042)"
+    acceptance: "TC-042 and TC-042a both ACCEPTED; PSD Java Lane R's real terminal_cells.json entry becomes schedulable again (A-8)"
+    evidence: []
+    next_action: "TC-042 dispatched 2026-12-03; TC-042a dispatched only once TC-042 is ACCEPTED"
+    updated: "2026-12-03"
+
+  - id: BL-900
+    title: "GAP-A9-GOV: single-admin-account repository has no required-review enforcement with real effect; main's required_pull_request_reviews block is now entirely absent (A-7 part 4, TC-038)"
+    type: gap
+    source: "plan v6.5 sec 4 A-7 part 4, sec 0e item 7; docs/RULINGS.md R21; self-documented 2026-11-06"
+    priority: P1
+    status: blocked
+    implementation_path: "project/taskcards/TC-038.yaml"
+    acceptance: "TC-038 ACCEPTED; audit-seed.yml's audit job and present.yml's present job read GPT_OSS_ENDPOINT/GPT_OSS_API_KEY from an Environment restricted to main, repository-level copies deleted"
+    evidence: []
+    next_action: "blocked on the owner creating the Environment and copying the secret, verified with a dummy sentinel, before the (now-safe) environment: key commit can land -- reported in plan sec 13 as a pending action item, not dispatched speculatively"
+    updated: "2026-12-03"
+
+  - id: BL-901
+    title: "Second owner-only GitHub identity declined 2026-12-03 -- real upstream draft-PR delivery stays NO-GO under branch (b) unless the fork redesign closes it (A-7 part 3, TC-040)"
+    type: gap
+    source: "plan v6.5 sec 13 owner decision frontier, sec 12; docs/RULINGS.md R11, R12; docs/DECISION_LOG.md BL-894"
+    priority: P2
+    status: deferred
+    implementation_path: "project/taskcards/TC-040.yaml"
+    acceptance: "N/A while declined -- TC-040 is permanently not dispatched under this decision, per plan sec 13"
+    evidence: ["owner decision 2026-12-03: declined, investigate the fork-redesign instead"]
+    next_action: "none; re-open only if the owner reverses this decision"
+    updated: "2026-12-03"
+
+  - id: BL-902
+    title: "PHP platform extractor absent: R29's sanctioned exception to the R27 freeze has not been built (B-12, TC-044)"
+    type: gap
+    source: "plan v6.5 sec 5 C5, sec 11 B-12; docs/RULINGS.md R29; src/repo_presenter/extractors/platforms/registry.py known_ecosystems"
+    priority: P1
+    status: active
+    implementation_path: "project/taskcards/TC-044.yaml"
+    acceptance: "TC-044 ACCEPTED; 'php' appears in known_ecosystems()'s return value with zero registration-line change elsewhere"
+    evidence: []
+    next_action: "dispatched 2026-12-03; awaiting worker commit and supervisor review"
+    updated: "2026-12-03"
+
+  - id: BL-903
+    title: "PHP extractor activation (data/registry.json active:true flip) authorized 2026-12-03, contingent on TC-044 landing first (TC-044a)"
+    type: gap
+    source: "plan v6.5 sec 13 owner decision frontier (PHP extractor activation, resolved); docs/RULINGS.md R29, R44"
+    priority: P2
+    status: blocked
+    implementation_path: "project/taskcards/TC-044a.yaml"
+    acceptance: "TC-044a ACCEPTED; official delivery count reports 40, not 39, with the exclusion-aware reasoning line naming the change"
+    evidence: ["owner decision 2026-12-03: build + authorize activation"]
+    next_action: "blocked on TC-044 reaching ACCEPTED first (depends_on)"
+    updated: "2026-12-03"
+
+  - id: BL-904
+    title: "A-11's full widened scheduling-authorization gate (TC-030a+TC-041+TC-042a+A-10 scorecard+A-7 governance pair) has no governed, reviewable flip mechanism (TC-053)"
+    type: gap
+    source: "plan v6.5 sec 4 A-11, sec 9 Phase 3, sec 0e item 2; data/scheduled_execution_policy.json"
+    priority: P1
+    status: blocked
+    implementation_path: "project/taskcards/TC-053.yaml"
+    acceptance: "TC-053 ACCEPTED; data/scheduled_execution_policy.json's scheduled_execution_authorized set to true only after every depends_on card is ACCEPTED and the real hosted A-10 pass has a passing scorecard on file"
+    evidence: []
+    next_action: "blocked on TC-030a, TC-041, TC-042a all reaching ACCEPTED first (depends_on), plus the real hosted A-10 pass and A-7's governance pair"
+    updated: "2026-12-03"
+
+  - id: BL-905
+    title: "R46 proof machinery integration into the hosted workflows (two scratch destinations, campaign-and-pass cache discriminator, destination validation) not yet built (TC-030a)"
+    type: gap
+    source: "plan v6.5 sec 6.1, sec 0e item 3; docs/RULINGS.md R46; .github/workflows/present.yml, recertify.yml"
+    priority: P0
+    status: blocked
+    implementation_path: "project/taskcards/TC-030a.yaml"
+    acceptance: "TC-030a ACCEPTED; owner has created the two scratch repositories and added them to the existing App's installation, URLs recorded in data/r46_proof_destination.json"
+    evidence: ["owner decision 2026-12-03: authorize now (two scratch repos via existing App installation, no new secret)"]
+    next_action: "blocked on TC-030 reaching ACCEPTED first (depends_on); owner action (create 2 repos, report URLs) tracked separately in plan sec 13"
+    updated: "2026-12-03"
+
+  - id: BL-906
+    title: "Sandbox issue-lifecycle matrix leg (babar-raza/repo-presenter, mint:true) not yet wired into issues.yml (TC-031a)"
+    type: gap
+    source: "plan v6.5 sec 4 A-9 track 1; data/sandbox_write_target.json; .github/workflows/issues.yml"
+    priority: P1
+    status: blocked
+    implementation_path: "project/taskcards/TC-031a.yaml"
+    acceptance: "TC-031a ACCEPTED; a third matrix leg named exactly per data/sandbox_write_target.json's repository field exists in both the reproduce and maintain jobs"
+    evidence: []
+    next_action: "blocked on TC-031 reaching ACCEPTED first (depends_on)"
+    updated: "2026-12-03"

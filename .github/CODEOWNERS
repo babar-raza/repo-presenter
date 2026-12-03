@@ -11,3 +11,17 @@
 /data/acceptance_responsibility.json           @babar-raza
 /ops/checks/calibration_status.py              @babar-raza
 /src/repo_presenter/acceptance/                 @babar-raza
+
+# Widened per the production-finalization plan's A-7 part 1 (v6.5 sec 4): judging-relevant and
+# workflow-authoring surface a single-admin account could otherwise change unreviewed. Zero behavior
+# change today (require_code_owner_reviews is false on `main`'s branch protection) -- this is
+# documentation-of-intent, effective only once that toggle is enabled (an owner-only Settings action,
+# A-7 part 3/TC-040).
+/src/repo_presenter/readme/review/             @babar-raza
+/data/reviewer_calibration.json                @babar-raza
+/data/drop_decisions.json                      @babar-raza
+/prompts/                                      @babar-raza
+/scripts/run_m9_auditor.py                     @babar-raza
+/scripts/run_m9_seeder.py                      @babar-raza
+/.github/workflows/                            @babar-raza
+/data/r46_proof_destination.json               @babar-raza
