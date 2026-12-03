@@ -1,0 +1,49 @@
+
+===== CLEAN RUN 1 =====
+$ python -m pytest tests/readme/validation/test_must_correct_words_java.py -q
+--- stdout ---
+..                                                                       [100%]
+2 passed in 2.71s
+
+--- stderr ---
+
+
+===== CLEAN RUN 2 =====
+$ python -m pytest tests/readme/validation/test_must_correct_words_java.py -q
+--- stdout ---
+..                                                                       [100%]
+2 passed in 0.95s
+
+--- stderr ---
+
+
+===== NEGATIVE CONTROL (checks MUST now fail) =====
+mutated: M src/repo_presenter/readme/validation/must_correct.py
+$ python -m pytest tests/readme/validation/test_must_correct_words_java.py -q
+--- stdout ---
+F.                                                                       [100%]
+================================== FAILURES ===================================
+_________ test_opening_stays_when_it_is_not_first_in_generation_order _________
+
+    def test_opening_stays_when_it_is_not_first_in_generation_order() -> None:
+        """The real failing shape: ``api_reference.intro`` is first in the units list, ``opening`` is
+        second, and both print the duplicated paragraph. Before this fix, BL-896's keying kept
+        whichever owner came first in that list (``intro``) and left ``opening`` ``refused`` (no lever
+        can drop it), so both stayed printed and the finding never cleared. The fix keeps exactly the
+        ``opening`` copy -- the one slot with no drop lever -- and drops the other."""
+        readme = f"## A\n\n{PARAGRAPH}\n\n## B\n\n{PARAGRAPH}\n"
+        out, records = _degrade(_units_opening_not_first(PARAGRAPH, PARAGRAPH), readme)
+>       assert [u["slot"] for u in out["units"]] == ["opening"]
+E       AssertionError: assert ['intro', 'opening'] == ['opening']
+E         
+E         At index 0 diff: 'intro' != 'opening'
+E         Left contains one more item: 'opening'
+E         Use -v to get more diff
+
+tests\readme\validation\test_must_correct_words_java.py:76: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/readme/validation/test_must_correct_words_java.py::test_opening_stays_when_it_is_not_first_in_generation_order
+1 failed, 1 passed in 1.33s
+
+--- stderr ---
+

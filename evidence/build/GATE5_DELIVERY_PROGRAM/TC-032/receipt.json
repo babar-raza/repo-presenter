@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "card": "TC-032",
+  "gate": "GATE5_DELIVERY_PROGRAM",
+  "generated_by": "gatecli",
+  "generated_at": "2026-12-03T11:22:52Z",
+  "base_rev": "99b7aec2c7df9adfa1ae4ee9317041797897960f",
+  "head_rev": "da06e859298e3d915307c18e4b67453fad1c89df",
+  "card_sha256": "3a7e9a4c8c0fe5269635345ace0f15dc9564a7169d4580c56d920f8b09f1814c",
+  "checker_fileset_sha256": "51e319a472bd2d45be4b19722c69df93ed5a1c6ee7fa0993b960f3468401a445",
+  "checker_fileset_scheme": "v3",
+  "fingerprint": {
+    "python": "3.12.10",
+    "platform": "Windows-11-10.0.26300-SP0"
+  },
+  "scope": {
+    "ok": true,
+    "changed_paths": [
+      "scripts/recompute_canary_evidence.py",
+      "scripts/run_acceptance_writer.py",
+      "src/repo_presenter/acceptance/record.py",
+      "tests/acceptance/test_record_canary_binding.py",
+      "tests/scripts/test_recompute_canary_evidence.py",
+      "tests/test_run_acceptance_writer_canaries.py"
+    ],
+    "violations": [],
+    "evaluated": true
+  },
+  "runs": [
+    {
+      "run": 1,
+      "checks": [
+        {
+          "command": "python -m pytest tests/test_run_acceptance_writer_canaries.py tests/acceptance/test_record_canary_binding.py tests/scripts/test_recompute_canary_evidence.py -q",
+          "exit_code": 0,
+          "duration_s": 4.195,
+          "stdout_sha256": "0b91f691f71931f106bbe1f4951ba24661d88fcb21c72667e7975fefa435d3f0"
+        }
+      ],
+      "all_passed": true
+    },
+    {
+      "run": 2,
+      "checks": [
+        {
+          "command": "python -m pytest tests/test_run_acceptance_writer_canaries.py tests/acceptance/test_record_canary_binding.py tests/scripts/test_recompute_canary_evidence.py -q",
+          "exit_code": 0,
+          "duration_s": 3.965,
+          "stdout_sha256": "f9951584e1301f363cf59ab2630cf5a34e407cf624eccf894e6479f0db7f091f"
+        }
+      ],
+      "all_passed": true
+    }
+  ],
+  "negative_control": {
+    "kind": "mutate",
+    "patch": "python -X utf8 -c \"import pathlib; p = pathlib.Path('scripts/run_acceptance_writer.py'); q = chr(34); old = q + 'canaries' + q + ': real_canaries'; new = q + 'canaries' + q + ': {}'; t = p.read_text(encoding='utf-8'); p.write_text(t.replace(old, new), encoding='utf-8')\"",
+    "patch_sha256": "8dd5e91c2fe9107e44a7e0b783c482dfd8b10e66433ae21ec1d5f4221c73e0c5",
+    "applied": true,
+    "patch_applied_failed": true,
+    "exit_codes": [
+      1
+    ],
+    "tree_changed": [
+      "M scripts/run_acceptance_writer.py"
+    ]
+  },
+  "accepted": true,
+  "reason": "all gates passed"
+}

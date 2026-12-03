@@ -1,0 +1,125 @@
+
+===== CLEAN RUN 1 =====
+$ python -m pytest tests/test_run_acceptance_writer_canaries.py tests/acceptance/test_record_canary_binding.py tests/scripts/test_recompute_canary_evidence.py -q
+--- stdout ---
+..................................                                       [100%]
+34 passed in 1.97s
+
+--- stderr ---
+
+
+===== CLEAN RUN 2 =====
+$ python -m pytest tests/test_run_acceptance_writer_canaries.py tests/acceptance/test_record_canary_binding.py tests/scripts/test_recompute_canary_evidence.py -q
+--- stdout ---
+..................................                                       [100%]
+34 passed in 2.19s
+
+--- stderr ---
+
+
+===== NEGATIVE CONTROL (checks MUST now fail) =====
+mutated: M scripts/run_acceptance_writer.py
+$ python -m pytest tests/test_run_acceptance_writer_canaries.py tests/acceptance/test_record_canary_binding.py tests/scripts/test_recompute_canary_evidence.py -q
+--- stdout ---
+...FFFFF..........................                                       [100%]
+================================== FAILURES ===================================
+_ test_a_record_with_a_real_bound_canaries_value_carries_that_exact_value_not_empty _
+
+    def test_a_record_with_a_real_bound_canaries_value_carries_that_exact_value_not_empty():
+        evidence = _evidence({"duplicate_paragraph": True})
+        audited = {"case1": SEALED_README.encode("utf-8")}
+        doc = writer.build_records_document(
+            "1", _case_index(), _manifest_row(), [], _recert(), audited=audited, evidence=evidence,
+        )
+        rec = doc["records"][0]
+>       assert rec["canaries"] == {"duplicate_paragraph": True}
+E       AssertionError: assert {} == {'duplicate_paragraph': True}
+E         
+E         Right contains 1 more item:
+E         {'duplicate_paragraph': True}
+E         Use -v to get more diff
+
+tests\test_run_acceptance_writer_canaries.py:124: AssertionError
+_ test_a_matched_seal_of_other_bytes_is_bound_digest_mismatch_not_silently_accepted _
+
+    def test_a_matched_seal_of_other_bytes_is_bound_digest_mismatch_not_silently_accepted():
+        """The PDF C++ cross-revision case: the seal case_evidence() matched does not carry the exact
+        bytes the auditor actually read (``seal_matching_text`` picks the CLOSEST seal when none is
+        exact). The record must say DIGEST_MISMATCH and must NOT carry that seal's own canaries value
+        as if it described the audited bytes."""
+        evidence = _evidence({"duplicate_paragraph": True}, sealed=SEALED_README)
+        audited = {"case1": b"# A completely different README of another revision\n"}
+        doc = writer.build_records_document(
+            "1", _case_index(), _manifest_row(), [], _recert(), audited=audited, evidence=evidence,
+        )
+        rec = doc["records"][0]
+        assert rec["canary_binding"] == DIGEST_MISMATCH
+>       assert rec["canaries"] == {op: CANARY_NOT_RUN for op in CANARY_OPERATORS}
+E       AssertionError: assert {} == {'duplicate_p...h': 'NOT_RUN'}
+E         
+E         Right contains 1 more item:
+E         {'duplicate_paragraph': 'NOT_RUN'}
+E         Use -v to get more diff
+
+tests\test_run_acceptance_writer_canaries.py:141: AssertionError
+_ test_an_operator_the_matched_seal_never_ran_is_not_run_never_a_silent_false _
+
+    def test_an_operator_the_matched_seal_never_ran_is_not_run_never_a_silent_false():
+        evidence = _evidence({})  # content-bound, but this operator predates the seal / admitted no mutation
+        audited = {"case1": SEALED_README.encode("utf-8")}
+        doc = writer.build_records_document(
+            "1", _case_index(), _manifest_row(), [], _recert(), audited=audited, evidence=evidence,
+        )
+        rec = doc["records"][0]
+        assert rec["canary_binding"] == CONTENT_BOUND
+>       assert rec["canaries"] == {op: CANARY_NOT_RUN for op in CANARY_OPERATORS}
+E       AssertionError: assert {} == {'duplicate_p...h': 'NOT_RUN'}
+E         
+E         Right contains 1 more item:
+E         {'duplicate_paragraph': 'NOT_RUN'}
+E         Use -v to get more diff
+
+tests\test_run_acceptance_writer_canaries.py:152: AssertionError
+_____ test_no_matched_seal_at_all_never_silently_accepts_a_canaries_value _____
+
+    def test_no_matched_seal_at_all_never_silently_accepts_a_canaries_value():
+        audited = {"case1": b"whatever bytes"}
+        doc = writer.build_records_document(
+            "1", _case_index(), _manifest_row(), [], _recert(), audited=audited, evidence={},
+        )
+        rec = doc["records"][0]
+>       assert rec["canaries"] == {op: CANARY_NOT_RUN for op in CANARY_OPERATORS}
+E       AssertionError: assert {} == {'duplicate_p...h': 'NOT_RUN'}
+E         
+E         Right contains 1 more item:
+E         {'duplicate_paragraph': 'NOT_RUN'}
+E         Use -v to get more diff
+
+tests\test_run_acceptance_writer_canaries.py:163: AssertionError
+____ test_no_audited_bytes_available_is_revision_only_never_content_bound _____
+
+    def test_no_audited_bytes_available_is_revision_only_never_content_bound():
+        evidence = _evidence({"duplicate_paragraph": True})
+        doc = writer.build_records_document(
+            "1", _case_index(), _manifest_row(), [], _recert(), audited={}, evidence=evidence,
+        )
+        rec = doc["records"][0]
+        assert rec["canary_binding"] == REVISION_ONLY
+>       assert rec["canaries"] == {op: CANARY_NOT_RUN for op in CANARY_OPERATORS}
+E       AssertionError: assert {} == {'duplicate_p...h': 'NOT_RUN'}
+E         
+E         Right contains 1 more item:
+E         {'duplicate_paragraph': 'NOT_RUN'}
+E         Use -v to get more diff
+
+tests\test_run_acceptance_writer_canaries.py:174: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_run_acceptance_writer_canaries.py::test_a_record_with_a_real_bound_canaries_value_carries_that_exact_value_not_empty
+FAILED tests/test_run_acceptance_writer_canaries.py::test_a_matched_seal_of_other_bytes_is_bound_digest_mismatch_not_silently_accepted
+FAILED tests/test_run_acceptance_writer_canaries.py::test_an_operator_the_matched_seal_never_ran_is_not_run_never_a_silent_false
+FAILED tests/test_run_acceptance_writer_canaries.py::test_no_matched_seal_at_all_never_silently_accepts_a_canaries_value
+FAILED tests/test_run_acceptance_writer_canaries.py::test_no_audited_bytes_available_is_revision_only_never_content_bound
+5 failed, 29 passed in 1.92s
+
+--- stderr ---
+

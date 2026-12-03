@@ -374,12 +374,14 @@ items:
     type: debt
     source: "decision log 2026-11-12 'Audit chain completed' (\"citations_checked: structural ... a later strengthening, and canaries are empty\"); plan §5.2 item 4, §5.3 'Re-checkable evidence'"
     priority: P1
-    status: open
+    status: active
     implementation_path: "acceptance writer checks each cited path:line@revision against the pinned clone; canaries run per plan §5.2 item 4 (existing writer, R27 fix-scope)"
     acceptance: "writer gates report citations_checked: pinned (not structural); canary map non-empty for every accepted record"
-    evidence: ["verified 2026-11-13: acceptance-records-43445578226.json gates.citations_checked = 'structural'; src/repo_presenter/acceptance/record.py:263 canaries vacuously all-caught when empty"]
+    evidence:
+      - "verified 2026-11-13: acceptance-records-43445578226.json gates.citations_checked = 'structural'; src/repo_presenter/acceptance/record.py:263 canaries vacuously all-caught when empty"
+      - "reverified: TC-032 (GATE5_DELIVERY_PROGRAM/TC-032, commit da06e859, merged to main 8d6e895a): case_evidence() now reads the matched seal's real manifest.json canaries value, bound by acceptance_binding()/candidate_sha256 (CONTENT_BOUND only; CANARY_NOT_RUN otherwise); build_records_document() writes the real per-case canaries/canary_binding/mechanism_version instead of the hardcoded {}. Independently gate-reviewed, ACCEPTED, 34/34 new tests pass. citations_checked's own 'structural' label is a separate, still-open half of this item (B-11's own citation-content check, not yet dispatched) -- canary propagation itself is closed by TC-032."
     depends_on: [BL-013]
-    next_action: "after the M9 round passes again"
+    next_action: "closes the canary half of this item; the citations_checked='structural'->content-verified half is tracked separately under B-11 (see plan v6.5 sec 11)"
 
   - id: BL-025
     title: "R20: every active repository has a Lane L terminal outcome (accepted, NO_ACTION_JUSTIFIED, NOT_APPLICABLE, valid BLOCKED_EXTERNAL)"
@@ -3972,11 +3974,12 @@ items:
     type: gap
     source: "plan v6.5 sec 5 C5, sec 11 B-12; docs/RULINGS.md R29; src/repo_presenter/extractors/platforms/registry.py known_ecosystems"
     priority: P1
-    status: active
+    status: done
     implementation_path: "project/taskcards/TC-044.yaml"
-    acceptance: "TC-044 ACCEPTED; 'php' appears in known_ecosystems()'s return value with zero registration-line change elsewhere"
-    evidence: []
-    next_action: "dispatched 2026-12-03; awaiting worker commit and supervisor review"
+    acceptance: "TC-044 ACCEPTED (ops/gatecli.py review TC-044 --base 99b7aec2 --head 71fb23e9, issue-rev pinned to main); 'php' appears in known_ecosystems()'s return value with zero registration-line change elsewhere; merged to main 5b814534"
+    evidence:
+      - "reverified: TC-044"
+    next_action: "none; TC-044a (BL-903) dispatches next"
     updated: "2026-12-03"
 
   - id: BL-903
@@ -3984,11 +3987,11 @@ items:
     type: gap
     source: "plan v6.5 sec 13 owner decision frontier (PHP extractor activation, resolved); docs/RULINGS.md R29, R44"
     priority: P2
-    status: blocked
+    status: active
     implementation_path: "project/taskcards/TC-044a.yaml"
     acceptance: "TC-044a ACCEPTED; official delivery count reports 40, not 39, with the exclusion-aware reasoning line naming the change"
     evidence: ["owner decision 2026-12-03: build + authorize activation"]
-    next_action: "blocked on TC-044 reaching ACCEPTED first (depends_on)"
+    next_action: "TC-044 reached ACCEPTED (BL-902); dispatch TC-044a (supervisor-executor, data/registry.json flip)"
     updated: "2026-12-03"
 
   - id: BL-904

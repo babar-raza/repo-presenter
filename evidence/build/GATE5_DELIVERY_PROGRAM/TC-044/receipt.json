@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "card": "TC-044",
+  "gate": "GATE5_DELIVERY_PROGRAM",
+  "generated_by": "gatecli",
+  "generated_at": "2026-12-03T11:22:58Z",
+  "base_rev": "99b7aec2c7df9adfa1ae4ee9317041797897960f",
+  "head_rev": "71fb23e92095d66d19d842b2902fd2b11bfd5a03",
+  "card_sha256": "dc9c8e59fc6f5cf9b83f2cd4aab6ac85b728b89bdab8cdda7c8fd8a7f74e4207",
+  "checker_fileset_sha256": "d03c7fc3820f4378f17c56ff9c93c99a73354eb55db962a49a746a6725156337",
+  "checker_fileset_scheme": "v3",
+  "fingerprint": {
+    "python": "3.12.10",
+    "platform": "Windows-11-10.0.26300-SP0"
+  },
+  "scope": {
+    "ok": true,
+    "changed_paths": [
+      "src/repo_presenter/extractors/platforms/php.py",
+      "src/repo_presenter/extractors/platforms/php_examples.py",
+      "src/repo_presenter/extractors/platforms/php_format_declarations.py",
+      "tests/extractors/platforms/test_php.py"
+    ],
+    "violations": [],
+    "evaluated": true
+  },
+  "runs": [
+    {
+      "run": 1,
+      "checks": [
+        {
+          "command": "python -m pytest tests/extractors/platforms/test_php.py -q",
+          "exit_code": 0,
+          "duration_s": 4.672,
+          "stdout_sha256": "7eaa9dcd918903caa7a3cf546f093eb1da9f73f0b832f690006a2e2195b20a13"
+        }
+      ],
+      "all_passed": true
+    },
+    {
+      "run": 2,
+      "checks": [
+        {
+          "command": "python -m pytest tests/extractors/platforms/test_php.py -q",
+          "exit_code": 0,
+          "duration_s": 3.214,
+          "stdout_sha256": "32ba56722bcf79fcdb5261d830a0f28ed1ac6ebe02712822c09b394c85851b6c"
+        }
+      ],
+      "all_passed": true
+    }
+  ],
+  "negative_control": {
+    "kind": "mutate",
+    "patch": "python -X utf8 -c \"import pathlib; p = pathlib.Path('src/repo_presenter/extractors/platforms/php.py'); t = p.read_text(encoding='utf-8'); assert 'PLUGIN' in t, 'fix not present yet'; p.write_text(t.replace('PLUGIN', 'PLUGIN_DISABLED'), encoding='utf-8')\"",
+    "patch_sha256": "a4f70d46f6fb32c6b1a66c4b68a0cde68cd365326826eacb106bf453bf7ec010",
+    "applied": true,
+    "patch_applied_failed": true,
+    "exit_codes": [
+      1
+    ],
+    "tree_changed": [
+      "M src/repo_presenter/extractors/platforms/php.py"
+    ]
+  },
+  "accepted": true,
+  "reason": "all gates passed"
+}

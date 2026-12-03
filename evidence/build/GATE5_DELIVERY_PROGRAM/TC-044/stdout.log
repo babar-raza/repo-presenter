@@ -1,0 +1,189 @@
+
+===== CLEAN RUN 1 =====
+$ python -m pytest tests/extractors/platforms/test_php.py -q
+--- stdout ---
+............                                                             [100%]
+12 passed in 2.54s
+
+--- stderr ---
+
+
+===== CLEAN RUN 2 =====
+$ python -m pytest tests/extractors/platforms/test_php.py -q
+--- stdout ---
+............                                                             [100%]
+12 passed in 1.71s
+
+--- stderr ---
+
+
+===== NEGATIVE CONTROL (checks MUST now fail) =====
+mutated: M src/repo_presenter/extractors/platforms/php.py
+$ python -m pytest tests/extractors/platforms/test_php.py -q
+--- stdout ---
+F.FFFFFFFFFF                                                             [100%]
+================================== FAILURES ===================================
+________ test_php_is_discovered_by_module_name_and_registers_its_spec _________
+
+    def test_php_is_discovered_by_module_name_and_registers_its_spec() -> None:
+        """R29: adding PHP is adding this module beside the others. `known_ecosystems()` is a pure
+        auto-discovery registry (its own docstring: "adding an ecosystem is adding its file: this
+        module never lists plugins and never grows a registration line") - this asserts the property
+        that discovery actually holds for `php`, never a roster this test or any other maintains."""
+>       assert "php" in known_ecosystems()
+E       AssertionError: assert 'php' in ('cpp', 'go', 'java', 'net', 'nodejs', 'python', ...)
+E        +  where ('cpp', 'go', 'java', 'net', 'nodejs', 'python', ...) = known_ecosystems()
+
+tests\extractors\platforms\test_php.py:106: AssertionError
+__________________ test_detect_manifest_finds_composer_json ___________________
+
+tmp_path = WindowsPath('C:/Users/babar/AppData/Local/Temp/pytest-of-babar/pytest-13737/test_detect_manifest_finds_com0')
+
+    def test_detect_manifest_finds_composer_json(tmp_path: Path) -> None:
+        _package(tmp_path)
+>       assert php.PLUGIN.detect_manifest(tmp_path) == tmp_path / "composer.json"
+               ^^^^^^^^^^
+E       AttributeError: module 'repo_presenter.extractors.platforms.php' has no attribute 'PLUGIN'
+
+tests\extractors\platforms\test_php.py:128: AttributeError
+____ test_detect_manifest_ignores_a_dependencys_own_manifest_under_vendor _____
+
+tmp_path = WindowsPath('C:/Users/babar/AppData/Local/Temp/pytest-of-babar/pytest-13737/test_detect_manifest_ignores_a0')
+
+    def test_detect_manifest_ignores_a_dependencys_own_manifest_under_vendor(tmp_path: Path) -> None:
+        _package(tmp_path)
+        dependency = tmp_path / "vendor" / "some" / "package"
+        dependency.mkdir(parents=True)
+        (dependency / "composer.json").write_text('{"name": "some/package"}', encoding="utf-8")
+>       assert php.PLUGIN.detect_manifest(tmp_path) == tmp_path / "composer.json"
+               ^^^^^^^^^^
+E       AttributeError: module 'repo_presenter.extractors.platforms.php' has no attribute 'PLUGIN'
+
+tests\extractors\platforms\test_php.py:136: AttributeError
+__________________ test_detect_manifest_is_none_without_one ___________________
+
+tmp_path = WindowsPath('C:/Users/babar/AppData/Local/Temp/pytest-of-babar/pytest-13737/test_detect_manifest_is_none_w0')
+
+    def test_detect_manifest_is_none_without_one(tmp_path: Path) -> None:
+>       assert php.PLUGIN.detect_manifest(tmp_path) is None
+               ^^^^^^^^^^
+E       AttributeError: module 'repo_presenter.extractors.platforms.php' has no attribute 'PLUGIN'
+
+tests\extractors\platforms\test_php.py:140: AttributeError
+___________________ test_manifest_facts_read_composer_json ____________________
+
+tmp_path = WindowsPath('C:/Users/babar/AppData/Local/Temp/pytest-of-babar/pytest-13737/test_manifest_facts_read_compo0')
+
+    def test_manifest_facts_read_composer_json(tmp_path: Path) -> None:
+        _package(tmp_path)
+        manifest = tmp_path / "composer.json"
+>       facts = {fact.id: fact for fact in php.PLUGIN.manifest_facts(tmp_path, manifest, [])}
+                                           ^^^^^^^^^^
+E       AttributeError: module 'repo_presenter.extractors.platforms.php' has no attribute 'PLUGIN'
+
+tests\extractors\platforms\test_php.py:149: AttributeError
+_________ test_surface_facts_extracts_real_classes_and_public_methods _________
+
+tmp_path = WindowsPath('C:/Users/babar/AppData/Local/Temp/pytest-of-babar/pytest-13737/test_surface_facts_extracts_re0')
+
+    def test_surface_facts_extracts_real_classes_and_public_methods(tmp_path: Path) -> None:
+        """A namespace-qualified class and its public methods are read from real PHP syntax (not a
+        stub that always returns empty); a private method and the PHPUnit test fixture under
+        `tests/` (outside the manifest's own `autoload.psr-4` source root) are both excluded."""
+        _package(tmp_path)
+>       facts = {fact.id: fact for fact in php.PLUGIN.surface_facts(tmp_path, [])}
+                                           ^^^^^^^^^^
+E       AttributeError: module 'repo_presenter.extractors.platforms.php' has no attribute 'PLUGIN'
+
+tests\extractors\platforms\test_php.py:170: AttributeError
+_____ test_surface_facts_falls_back_to_the_whole_tree_without_a_manifest ______
+
+tmp_path = WindowsPath('C:/Users/babar/AppData/Local/Temp/pytest-of-babar/pytest-13737/test_surface_facts_falls_back_0')
+
+    def test_surface_facts_falls_back_to_the_whole_tree_without_a_manifest(tmp_path: Path) -> None:
+        """No `composer.json` to name a `psr-4` source root is not "nothing to read" - exactly as
+        `java.py`'s own `source_root` falls back to the repository root when the manifest names
+        none, this plugin's `source_roots` does the same, so a real class is still found."""
+        (tmp_path / "loose.php").write_text("<?php\nclass Loose {}\n", encoding="utf-8")
+>       facts = {fact.id: fact for fact in php.PLUGIN.surface_facts(tmp_path, [])}
+                                           ^^^^^^^^^^
+E       AttributeError: module 'repo_presenter.extractors.platforms.php' has no attribute 'PLUGIN'
+
+tests\extractors\platforms\test_php.py:199: AttributeError
+___________ test_verify_examples_reports_one_receipt_per_candidate ____________
+
+tmp_path = WindowsPath('C:/Users/babar/AppData/Local/Temp/pytest-of-babar/pytest-13737/test_verify_examples_reports_o0')
+
+    def test_verify_examples_reports_one_receipt_per_candidate(tmp_path: Path) -> None:
+        _package(tmp_path)
+        candidate = ExampleCandidate(
+            ordinal=1,
+            language="php",
+            code="use Aspose\\Widget\\Widget;\n\n$widget = Widget::create();\n",
+            source_path="README.md",
+            start_line=1,
+            end_line=3,
+            unit_id="u1",
+        )
+>       receipts = php.PLUGIN.verify_examples(tmp_path, [], [candidate], tmp_path / "workspace")
+                   ^^^^^^^^^^
+E       AttributeError: module 'repo_presenter.extractors.platforms.php' has no attribute 'PLUGIN'
+
+tests\extractors\platforms\test_php.py:217: AttributeError
+_______________ test_verify_examples_is_empty_for_no_candidates _______________
+
+tmp_path = WindowsPath('C:/Users/babar/AppData/Local/Temp/pytest-of-babar/pytest-13737/test_verify_examples_is_empty_0')
+
+    def test_verify_examples_is_empty_for_no_candidates(tmp_path: Path) -> None:
+        _package(tmp_path)
+>       assert php.PLUGIN.verify_examples(tmp_path, [], [], tmp_path / "workspace") == []
+               ^^^^^^^^^^
+E       AttributeError: module 'repo_presenter.extractors.platforms.php' has no attribute 'PLUGIN'
+
+tests\extractors\platforms\test_php.py:224: AttributeError
+_______ test_format_claims_is_the_declared_not_yet_built_empty_sequence _______
+
+    def test_format_claims_is_the_declared_not_yet_built_empty_sequence() -> None:
+>       assert list(php.PLUGIN.format_claims("echo 1;\n")) == []
+                    ^^^^^^^^^^
+E       AttributeError: module 'repo_presenter.extractors.platforms.php' has no attribute 'PLUGIN'
+
+tests\extractors\platforms\test_php.py:231: AttributeError
+____________ test_format_declarations_reads_named_and_bare_methods ____________
+
+tmp_path = WindowsPath('C:/Users/babar/AppData/Local/Temp/pytest-of-babar/pytest-13737/test_format_declarations_reads0')
+
+    def test_format_declarations_reads_named_and_bare_methods(tmp_path: Path) -> None:
+        _package(tmp_path)
+        exporter = tmp_path / "src" / "Exporter.php"
+        exporter.write_text(
+            "<?php\n\nnamespace Aspose\\Widget;\n\nclass Exporter\n{\n"
+            "    public function exportToCsv(string $path): void {}\n\n"
+            "    /**\n     * Saves the document as a .xlsx file.\n     */\n"
+            "    public function save(string $path): void {}\n}\n",
+            encoding="utf-8",
+            newline="\n",
+        )
+>       declarations = php.PLUGIN.format_declarations(
+                       ^^^^^^^^^^
+            tmp_path, ["src/Widget.php", "src/Exporter.php"]
+        )
+E       AttributeError: module 'repo_presenter.extractors.platforms.php' has no attribute 'PLUGIN'
+
+tests\extractors\platforms\test_php.py:245: AttributeError
+=========================== short test summary info ===========================
+FAILED tests/extractors/platforms/test_php.py::test_php_is_discovered_by_module_name_and_registers_its_spec
+FAILED tests/extractors/platforms/test_php.py::test_detect_manifest_finds_composer_json
+FAILED tests/extractors/platforms/test_php.py::test_detect_manifest_ignores_a_dependencys_own_manifest_under_vendor
+FAILED tests/extractors/platforms/test_php.py::test_detect_manifest_is_none_without_one
+FAILED tests/extractors/platforms/test_php.py::test_manifest_facts_read_composer_json
+FAILED tests/extractors/platforms/test_php.py::test_surface_facts_extracts_real_classes_and_public_methods
+FAILED tests/extractors/platforms/test_php.py::test_surface_facts_falls_back_to_the_whole_tree_without_a_manifest
+FAILED tests/extractors/platforms/test_php.py::test_verify_examples_reports_one_receipt_per_candidate
+FAILED tests/extractors/platforms/test_php.py::test_verify_examples_is_empty_for_no_candidates
+FAILED tests/extractors/platforms/test_php.py::test_format_claims_is_the_declared_not_yet_built_empty_sequence
+FAILED tests/extractors/platforms/test_php.py::test_format_declarations_reads_named_and_bare_methods
+11 failed, 1 passed in 1.62s
+
+--- stderr ---
+

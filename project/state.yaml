@@ -220,7 +220,7 @@ owner_review_status:
 
 release_gate_dashboard:
   generated_by: gatecli
-  generated_at: '2026-12-03T11:19:46Z'
+  generated_at: '2026-12-03T11:24:34Z'
   note: Tool-generated from gateverify.rebuild_state() -- never hand-edit this block.
     Historical current_gate/active_work_item below are preserved bootstrap-era narrative,
     not this cursor; this block is the real, evidence-derived release-gate status
@@ -541,9 +541,11 @@ release_gate_dashboard:
     blocker: null
   - id: TC-032
     gate: GATE5_DELIVERY_PROGRAM
-    status: READY
+    status: ACCEPTED
     attempt: 0
     blocker: null
+    commit: da06e859298e3d915307c18e4b67453fad1c89df
+    receipt: GATE5_DELIVERY_PROGRAM/TC-032/receipt.json
   - id: TC-033
     gate: GATE5_DELIVERY_PROGRAM
     status: ACCEPTED
@@ -583,16 +585,16 @@ release_gate_dashboard:
     blocker: null
   - id: TC-044
     gate: GATE5_DELIVERY_PROGRAM
+    status: ACCEPTED
+    attempt: 0
+    blocker: null
+    commit: 71fb23e92095d66d19d842b2902fd2b11bfd5a03
+    receipt: GATE5_DELIVERY_PROGRAM/TC-044/receipt.json
+  - id: TC-044a
+    gate: GATE5_DELIVERY_PROGRAM
     status: READY
     attempt: 0
     blocker: null
-  - id: TC-044a
-    gate: GATE5_DELIVERY_PROGRAM
-    status: AWAITING_PREREQUISITE
-    attempt: 0
-    blocker:
-      class: AWAITING_PREREQUISITE
-      summary: depends on TC-044, not yet accepted
   - id: TC-053
     gate: GATE5_DELIVERY_PROGRAM
     status: AWAITING_PREREQUISITE
@@ -606,12 +608,11 @@ release_gate_dashboard:
   - TC-012b
   - TC-030
   - TC-031a
-  - TC-032
   - TC-038
   - TC-040
   - TC-041
   - TC-042a
-  - TC-044
+  - TC-044a
 current_gate:
   id: P1_PORTFOLIO_SCALE
   status: ACCEPTED
