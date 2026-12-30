@@ -8722,3 +8722,5 @@ Backlog: BL-897
 ## 2026-12-30 - GitLab mirror moves to a local, VPN-only sync
 
 GitLab now needs the VPN, available only on the supervisor PC, so hosted runners cannot push to it. `scripts/mirror_gitlab_local.sh` (dry-run by default, `--push` to apply) replaces the hosted push with identical semantics; `.github/workflows/gitlab-mirror.yml` is dispatch-only; `docs/GITLAB_MIRROR.md` documents the procedure. First local sync: 5 refs updated, 303 of 303 refs verified equal to GitHub.
+
+Backlog: none
