@@ -1,2 +1,5 @@
 # Sealed bundles are verified by the sha256 of their exact bytes: never normalize line endings.
 candidates/** -text
+
+# Shell scripts must stay LF so bash runs them after a Windows checkout.
+*.sh text eol=lf
