@@ -1,12 +1,11 @@
 name: Mirror GitHub to GitLab
 
+# GitLab is reachable only over the supervisor PC's VPN, which hosted runners do not have,
+# so the push/delete/schedule triggers were removed (every run failed). Routine sync is
+# scripts/mirror_gitlab_local.sh, run from that PC (see docs/GITLAB_MIRROR.md). This
+# workflow stays dispatch-only in case GitLab becomes reachable from hosted runners again.
 on:
-  push:
-  delete:
   workflow_dispatch:
-  # Reconcile workflow-token pushes and custom state refs, which may emit no push workflow.
-  schedule:
-    - cron: "*/15 * * * *"
 
 permissions:
   contents: read
