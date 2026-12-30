@@ -8718,3 +8718,9 @@ Backlog: BL-894
 PDF Cpp Lane L run 45337643264 (pc28-1, 2026-11-24) ended REJECT with 8 `unsupported_claim` findings, all on rows `type_description` wrote ("Class that inherits from IAppointment and declares ..."; NamedDestination, PageInformationAnnotation, PolyAnnotation, SoundAnnotation, StampAnnotation, TextAnnotation, TextMarkupAnnotation, UnderlineAnnotation). None is an untouched live line (class a) and none is an invented claim (class b): each is the shared `TypeDescriber`'s output from SUPPORTED base and member facts, and the review packet carries member names only, never bases, so the reviewer cannot see an inheritance the describer derived from the declaration. It is class (c), the BL-560 class (a row that is the renderer's own derivation is not an author's claim), previously handled for Lane R only; BL-870 showed members but a different 8 of 118 rows fail each round. Decision: in Lane L edit scope a changed API row equal to `fact_true_row_forms` (with the README's kind noun) is not a changed line to judge (`scope.derived_type_rows`, `llm_review.edit_scope(facts=)`). Any other wording stays reviewed; validators, thresholds and judging are unchanged.
 
 Backlog: BL-897
+
+## 2026-12-30 - GitLab mirror moves to a local, VPN-only sync
+
+GitLab now needs the VPN, available only on the supervisor PC, so hosted runners cannot push to it. `scripts/mirror_gitlab_local.sh` (dry-run by default, `--push` to apply) replaces the hosted push with identical semantics; `.github/workflows/gitlab-mirror.yml` is dispatch-only; `docs/GITLAB_MIRROR.md` documents the procedure. First local sync: 5 refs updated, 303 of 303 refs verified equal to GitHub.
+
+Backlog: none

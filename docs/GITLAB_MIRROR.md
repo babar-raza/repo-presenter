@@ -1,5 +1,24 @@
 # GitHub to GitLab mirror
 
+**Current mode (from 2026-12-30): local sync.** GitLab is reachable only over the VPN on the
+supervisor's PC, which GitHub-hosted runners do not have, so the hosted workflow can no longer
+push. Sync from that PC with the VPN connected and `GITLAB_TOKEN` set:
+
+```
+bash scripts/mirror_gitlab_local.sh          # dry run: lists ref differences, pushes nothing
+bash scripts/mirror_gitlab_local.sh --push   # replace GitLab's managed refs, then verify
+```
+
+The script uses the same semantics as the workflow described below: it fetches a fresh GitHub
+snapshot of every branch, tag and `refs/repository-presenter-state/**` ref into a scratch bare
+repository (never the working tree, so local-only work is excluded), pushes it atomically with
+`--prune`, and checks exact ref equality. Run it after pushing to GitHub; the GitLab copy lags
+GitHub until it is run. The `Mirror GitHub to GitLab` workflow is now `workflow_dispatch` only
+(its push, delete and 15-minute schedule triggers were removed because every run failed to
+reach GitLab). The rest of this page describes the hosted design, kept for if GitLab becomes
+reachable from runners again; the `GITLAB_TOKEN` Actions secret is not used in local mode.
+
+
 GitHub `babar-raza/repo-presenter` is the source of truth. The
 `Mirror GitHub to GitLab` Actions workflow replaces the Git contents of
 `https://gitlab.recruitize.ai/sialkot/cantt-smallize/repository-presenter`.
